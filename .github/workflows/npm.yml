@@ -4,8 +4,9 @@ on:
     types: [created]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   id-token: write
+  attestations: write
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -18,14 +19,43 @@ jobs:
       - name: Build package
         run: |
           bun run build
-          cp package.json dist/
-          cp README.md dist/
-          cp LICENSE dist/
+          cp package.json README.md LICENSE dist/
 
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
-      - run: |
+
+      - name: Ensure package version matches git tag
+        if: github.event_name == 'release'
+        env:
+          GIT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TAG_VERSION="${GIT_TAG#v}"
+          echo "package.json: $PKG_VERSION, git tag: $GIT_TAG"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::Version mismatch: package.json=$PKG_VERSION, tag=$GIT_TAG"
+            exit 1
+          fi
+
+      - name: Pack tarball
+        id: pack
+        run: |
           cd dist/
-          npm publish --provenance --access public
+          TARBALL=$(npm pack --silent)
+          echo "path=dist/$TARBALL" >> "$GITHUB_OUTPUT"
+
+      - name: Attest tarball
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ steps.pack.outputs.path }}
+
+      - name: Publish to npm
+        run: npm publish "./${{ steps.pack.outputs.path }}" --provenance --access public
+
+      - name: Upload tarball to GitHub release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "${{ steps.pack.outputs.path }}" --clobber
