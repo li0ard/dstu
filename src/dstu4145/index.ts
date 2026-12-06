@@ -190,7 +190,6 @@ export const dstu4145_le = (parameters: DSTUParameters): ECDSA => {
 
 export * from "./const.js";
 export * from "./ec/expand.js";
-export * from "./ecies.js";
 
 // ONB curves don't preinitialized because `multiplyOnb` is slow O(m^3) function
 // You need to initialize them manually via `dstu4145`

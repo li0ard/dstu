@@ -14,7 +14,6 @@
     "./kupyna.js": "./kupyna/index.js",
     "./modes.js": "./modes/index.js",
     "./strumok.js": "./strumok/index.js",
-    "./iso15946.js": "./iso15946.js",
     "./keywrap.js": "./keywrap.js",
     "./kmac.js": "./kmac.js",
     "./types.js": "./types.js"
@@ -36,6 +35,8 @@
     "docs": "typedoc --options .config/typedoc/config.cjs"
   },
   "devDependencies": {
+    "@peculiar/asn1-schema": "^3.1.0",
+    "@peculiar/asn1-x509": "^3.1.0",
     "@types/bn.js": "^5.2.0",
     "@types/bun": "latest",
     "typedoc": "^0.28.20",
@@ -44,9 +45,7 @@
   "dependencies": {
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
-    "bn.js": "^5.2.5",
-    "@peculiar/asn1-schema": "^2.11.1",
-    "@peculiar/asn1-x509": "^2.11.1"
+    "bn.js": "^5.2.5"
   },
   "files": ["**/*.js", "**/*.d.ts"],
   "publishConfig": {
