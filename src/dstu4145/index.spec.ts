@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { dstu257, dstu4145, dstu431, DSTU_163_TEST, DSTU_173_ONB_TEST } from ".";
+import { dstu257, dstu4145, dstu431, DSTU_163_TEST } from ".";
 import { hexToBytes, randomBytes, type TRet } from "@noble/hashes/utils.js";
 import type { ECDSA } from "../types";
 
@@ -21,7 +21,6 @@ const performTest = (
 
 
 const dstu163_test = dstu4145(DSTU_163_TEST);
-const dstu173_onb_test = dstu4145(DSTU_173_ONB_TEST);
 
 describe("[CORE] DSTU 4145-2002 (PB)", () => {
     const digest = hexToBytes("09C9C44277910C9AAEE486883A2EB95B7180166DDF73532EEB76EDAEF52247FF");
@@ -54,23 +53,10 @@ describe("[CORE] DSTU 4145-2002 (PB)", () => {
     }, 10000);
 });
 
-describe("[CORE] DSTU 4145-2002 (ONB)", () => {
-    const digest = hexToBytes("2A681ECE118389B27A108137187EA862117EF1484289470ECAC802C5A651FDA8");
-
-    test("#1 (m=173)", () => {
-        const privateKey = hexToBytes("049FF09C848613AEA23699F78C960D5174617311ADCC");
-        const rand = hexToBytes("070516411E5D9886B8486ECE54A30E9403D103B95F90");
-        const expectedPk = hexToBytes("16C1FF796B32D6D2FC83CA9530B368B322F7874B2D011F253334197826B6ADAE44EDEAA7EA281D1C5E597A37");
-        const expectedSign = hexToBytes("0472EA56AE478F95F1EC9F628FF43857E168B50FB8190477ECC260F390FB6D0AE4AE3B7A78120F8EC458EF9A");
-
-        performTest(dstu173_onb_test, privateKey, digest, rand, expectedPk, expectedSign);
-    }, 10000);
-});
-
 test.skipIf(process.env.SKIP_LONG == "1")("[CORE] DSTU 4145-2002 (random keypair)", () => {
     const digest = randomBytes(32);
 
-    for(const signer of [dstu163_test, dstu173_onb_test, dstu257, dstu431]) {
+    for(const signer of [dstu163_test, dstu257, dstu431]) {
         const keypair = signer.keygen();
         const signature = signer.sign(keypair.secretKey, digest);
         expect(signer.verify(keypair.publicKey, digest, signature)).toBeTrue();

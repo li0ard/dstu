@@ -1,5 +1,4 @@
 import type { TArg, TRet } from "@noble/hashes/utils.js";
-import BN from "bn.js";
 
 export const SQR_PRECOMP = /* @__PURE__ */ new Uint16Array([
     0x0000, 0x0001, 0x0004, 0x0005, 0x0010, 0x0011, 0x0014, 0x0015,
@@ -36,30 +35,8 @@ export const SQR_PRECOMP = /* @__PURE__ */ new Uint16Array([
     0x5540, 0x5541, 0x5544, 0x5545, 0x5550, 0x5551, 0x5554, 0x5555
 ]);
 
+
 export const WORD_BITS = 32;
-
-const numWordsFor = (x: BN): number => 
-    Math.max(1, Math.ceil(Math.max(x.bitLength(), 1) / WORD_BITS));
-
-export const bn2LE = (x: BN, numWords: number = numWordsFor(x)): TRet<Uint32Array> => {
-    const arr = new Uint32Array(numWords);
-    const bytes = x.toArray("le");
-    for(let i = 0; i < bytes.length; i++) arr[i >> 2] |= bytes[i] << ((i & 3) * 8);
-    return arr;
-}
-
-export const le2BN = (arr: TArg<Uint32Array>): BN => {
-    const bytes = new Uint8Array(arr.length * 4);
-    for(let i = 0; i < arr.length; i++) {
-        const w = arr[i];
-        bytes[i * 4] = w & 0xff;
-        bytes[i * 4 + 1] = (w >>> 8) & 0xff;
-        bytes[i * 4 + 2] = (w >>> 16) & 0xff;
-        bytes[i * 4 + 3] = (w >>> 24) & 0xff;
-    }
-
-    return new BN(bytes, "le");
-}
 
 const wBitLen = (words: TArg<Uint32Array>): number => {
     let nz = words.length - 1;
@@ -73,7 +50,7 @@ const wBitLen = (words: TArg<Uint32Array>): number => {
     if((t = x >> 2) !== 0) { x = t; r += 2; }
     if((t = x >> 1) !== 0) { x = t; r += 1; }
 
-    return r + nz * WORD_BITS;
+    return nz * WORD_BITS + r;
 }
 
 const mul_1x1 = (offset: number, a: number, b: number, dst: TArg<Uint32Array>) => {

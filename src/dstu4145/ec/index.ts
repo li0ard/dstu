@@ -1,32 +1,19 @@
-import { concatBytes, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { bytesToNumberBE, concatBytes, type TArg, type TRet } from "@noble/curves/utils.js";
 import type { DSTUParameters } from "../const.js";
-import BN from "bn.js";
-import { bitLength, getWindowSize, windowNaf } from "./wnaf.js";
-import { createField, init_onb_parameters } from "../gf2m/index.js";
+import { createField } from "../gf2m/index.js";
+import { _decompressPoint, hexToBytesUnpadded } from "./expand.js";
 
 export const binaryWeierstrass = (parameters: DSTUParameters) => {
-    const field = createField(parameters.m, parameters.ks);
+    const field = createField(parameters.m, parameters.ks),
+        { add, mul, sqr, div, invert, isZero, eq } = field;
 
-    const onb = parameters.onb ? init_onb_parameters(parameters) : undefined,
-        toInternal = (f: BN): BN => onb ? onb.onbToPb(f) : f.clone(),
-        toExternal = (f: BN): BN => onb ? onb.pbToOnb(f) : f.clone();
-
-    const order = field.fromHexStringOrBytes(parameters.order),
-        b = toInternal(field.fromHexStringOrBytes(parameters.b)),
+    const order = bytesToNumberBE(hexToBytesUnpadded(parameters.order)),
+        b = field.fromBytes(hexToBytesUnpadded(parameters.b)),
         c = field.sqrt(b);
+    const orderBits = order.toString(2).length,
+        scalarByteLength = Math.ceil(orderBits / 8),
+        pointByteLength = field.LENGTH * 2;
 
-    const isValidXY = (x: BN, y: BN): boolean => {
-        const x2 = field.sqr(x),
-            lhs = field.sqr(y).ixor(field.mul(x,y)),
-            rhs = field.mul(x2, x).ixor(b);
-        // `a` must be 0 or 1, so if a = 1, just add x^2
-        if(parameters.a === 1) rhs.ixor(x2);
-
-        return lhs.eq(rhs);
-    }
-
-    const scalarByteLength = Math.ceil(order.bitLength() / 8),
-        pointByteLength = field.LENGTH * 2
     const lengths = Object.freeze({
         fieldByteLength: field.LENGTH,
         pointByteLength,
@@ -34,86 +21,72 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
         signatureByteLength: scalarByteLength * 2
     });
 
-    const Madd = (X1: BN, Z1: BN, X2: BN, Z2: BN, x: BN): [BN, BN] => {
-        const A = field.mul(X1, Z2),
-            B = field.mul(Z1, X2),
-            T = field.mul(A, B);
-        const Znew = field.sqr(A.ixor(B)),
-            Xnew = field.mul(Znew, x).ixor(T);
-
-        return [Xnew, Znew];
+    const isValidXY = (x: Uint32Array, y: Uint32Array): boolean => {
+        const x2 = sqr(x), lhs = add(sqr(y), mul(x, y));
+        let rhs = add(mul(x2, x), b);
+        if(parameters.a === 1) rhs = add(rhs, x2);
+        return eq(lhs, rhs);
     }
 
-    const Mdouble = (X: BN, Z: BN): [BN, BN] => {
-        const X2 = field.sqr(X),
-            Z2 = field.sqr(Z),
-            T = field.sqr(field.mul(Z2, c));
-        const Znew = field.mul(X2, Z2),
-            Xnew = field.sqr(X2).ixor(T);
-
-        return [Xnew, Znew];
+    const Madd = (X1: Uint32Array, Z1: Uint32Array, X2: Uint32Array, Z2: Uint32Array, x: Uint32Array): [Uint32Array, Uint32Array] => {
+        const A = mul(X1, Z2), B = mul(Z1, X2), T = mul(A, B);
+        const Znew = sqr(add(A, B));
+        return [add(mul(Znew, x), T), Znew];
     }
 
-    // Point operations
+    const Mdouble = (X: Uint32Array, Z: Uint32Array): [Uint32Array, Uint32Array] => {
+        const X2 = sqr(X), Z2 = sqr(Z), T = sqr(mul(Z2, c));
+        return [add(sqr(X2), T), mul(X2, Z2)];
+    }
+
     class Point {
-        static BASE = new Point(
-            toInternal(field.fromHexStringOrBytes(parameters.Gx)),
-            toInternal(field.fromHexStringOrBytes(parameters.Gy))
-        );
-        static ZERO = new Point(new BN(0), new BN(0));
- 
-        _precomp?: { pos: Point[]; neg: Point[] };
-        _double?: Point;
-        constructor(public x: BN, public y: BN) { this.assertValidity(); }
+        static BASE: Point;
+        static ZERO = new Point(field.zero(), field.zero());
 
-        assertValidity(): this {
-            // Skip if point is infinity
-            if(!isValidXY(this.x, this.y) && !this.x.isZero() && !this.y.isZero())
-                throw new Error("Assertation failed: point isn't on curve");
+        constructor(readonly x: Uint32Array, readonly y: Uint32Array) {}
 
-            return this;
+        static fromAffine(x: Uint32Array, y: Uint32Array): Point {
+            if(isZero(x) && isZero(y)) return Point.ZERO;
+            if(!isValidXY(x, y)) throw new Error("Assertion failed: point isn't on curve");
+            return new Point(x, y);
         }
 
-        add(p: Point): Point {
-            const pz = Point.ZERO.clone();
-            const x0 = this.x.clone(), y0 = this.y.clone();
-            const x1 = p.x.clone(), y1 = p.y.clone();
+        isZero(): boolean { return isZero(this.x) && isZero(this.y); }
 
+        negate(): Point { return new Point(this.x, add(this.x, this.y)); }
+
+        add(p: Point): Point {
             if(this.isZero()) return p;
             if(p.isZero()) return this;
 
-            let lbd: BN, x2: BN;
-            if(x0.cmp(x1) !== 0) {
-                lbd = field.div(y0.xor(y1), x0.xor(x1));
-                x2 = field.sqr(lbd);
-                if(parameters.a === 1) field.invBit(x2, 0); 
-                x2.ixor(lbd).ixor(x0).ixor(x1);
+            let lbd: Uint32Array, x2: Uint32Array;
+            if(!eq(this.x, p.x)) {
+                lbd = div(add(this.y, p.y), add(this.x, p.x));
+                x2 = add(add(sqr(lbd), lbd), add(this.x, p.x));
             } else {
-                if(y1.cmp(y0) !== 0) return pz;
-                if(x1.isZero()) return pz;
-                lbd = x1.xor(field.div(p.y, p.x));
-                x2 = field.sqr(lbd);
-                if(parameters.a === 1) field.invBit(x2, 0);
-                x2.ixor(lbd);
+                if(!eq(this.y, p.y) || isZero(p.x)) return Point.ZERO;
+                lbd = add(p.x, div(p.y, p.x));
+                x2 = add(sqr(lbd), lbd);
             }
+            if(parameters.a === 1) x2[0] ^= 1;
 
-            const y2 = field.mul(lbd, x1.xor(x2)).ixor(x2).ixor(y1);
-            pz.x = x2;
-            pz.y = y2;
-
-            return pz;
+            const y2 = add(add(mul(lbd, add(p.x, x2)), x2), p.y);
+            return new Point(x2, y2);
         }
 
-        mul(f: BN | number): Point {
-            if(typeof f == "number") f = new BN(f);
-            if(f.isZero() || this.x.isZero()) return Point.ZERO.clone();
+        double(): Point { return this.add(this); }
 
-            let X1 = this.x.clone(), Z1 = new BN(1);
-            const xSqr = field.sqr(this.x);
-            let X2 = field.sqr(xSqr).ixor(b), Z2 = xSqr.clone();
+        mul(f: bigint): Point {
+            if(f < 0n) throw new Error("Scalar must be non-negative");
+            if(f === 0n || isZero(this.x)) return Point.ZERO;
 
-            for(let i = f.bitLength() - 2; i >= 0; i--) {
-                if(f.testn(i)) {
+            let X1 = this.x, Z1 = field.one();
+            const xSqr = sqr(this.x);
+            let X2 = add(sqr(xSqr), b), Z2 = xSqr;
+
+            const bits = f.toString(2);
+            for(let i = 1; i < bits.length; i++) {
+                if(bits.charCodeAt(i) === 49) {
                     [X1, Z1] = Madd(X1, Z1, X2, Z2, this.x);
                     [X2, Z2] = Mdouble(X2, Z2);
                 } else {
@@ -122,177 +95,74 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
                 }
             }
 
-            // Convert projective coords to affine
-            if(Z1.isZero()) return Point.ZERO.clone();
-            if(Z2.isZero()) return this.negate();
-            const A = field.mul(this.x, Z1).ixor(X1),
-                B = field.mul(this.x, Z2).ixor(X2),
-                C = field.mul(Z1, Z2),
-                D = field.mul(C, this.x),
-                E = field.invert(field.mul(D, Z1)),
-                F = field.mul(A, B).ixor(field.mul(C, xSqr.ixor(this.y)));
+            if(isZero(Z1)) return Point.ZERO;
+            if(isZero(Z2)) return this.negate();
+            const A = add(mul(this.x, Z1), X1),
+                B = add(mul(this.x, Z2), X2),
+                C = mul(Z1, Z2),
+                D = mul(C, this.x),
+                E = invert(mul(D, Z1)),
+                F = add(mul(A, B), mul(C, add(xSqr, this.y)));
 
-            const Xk = field.mul(X1, field.mul(D, E)),
-                Yk = field.mul(field.mul(A, F), E).ixor(this.y);
-
-            return new Point(Xk, Yk);
-        }
-
-        negate(): Point { return new Point(this.x.clone(), this.x.xor(this.y)); }
-
-        clone(): Point { return new Point(this.x.clone(), this.y.clone()); }
-
-        isZero(): boolean { return this.x.isZero() && this.y.isZero(); }
-
-        compress(): BN {
-            const tmp = field.div(this.y, this.x);
-            return toExternal(this.x).setn(0, field.trace(tmp));
-        }
-
-        toBytes(isCompressed = false): TRet<Uint8Array> {
-            if(isCompressed) return field.toBytes(this.compress(), field.LENGTH);
-
-            return concatBytes(
-                field.toBytes(toExternal(this.x), field.LENGTH),
-                field.toBytes(toExternal(this.y), field.LENGTH),
+            return new Point(
+                mul(X1, mul(D, E)),
+                add(mul(mul(A, F), E), this.y)
             );
         }
 
-        double(): Point { return this.add(this); }
- 
-        timesPow2(e: number): Point {
-            let r: Point = this;
-            for(let i = 0; i < e; i++) r = r.double();
+        mulAdd(k: bigint, Q: Point, l: bigint): Point {
+            const kb = k.toString(2), lb = l.toString(2);
+            const len = Math.max(kb.length, lb.length);
+            const ks = kb.padStart(len, "0"), ls = lb.padStart(len, "0");
+            const Z = this.add(Q);
+
+            let R = Point.ZERO;
+            for(let i = 0; i < len; i++) {
+                R = R.double();
+                const kBit = ks.charCodeAt(i) === 49, lBit = ls.charCodeAt(i) === 49;
+                if(kBit) R = R.add(lBit ? Z : this);
+                else if(lBit) R = R.add(Q);
+            }
+            return R;
+        }
+
+        compress(): Uint32Array {
+            const r = this.x.slice();
+            r[0] = (r[0] & ~1) | field.trace(div(this.y, this.x));
             return r;
         }
 
-        precomp(width: number): { pos: Point[]; neg: Point[] } {
-            if(!this._precomp) this._precomp = { pos: [this], neg: [] };
-
-            const pos = this._precomp.pos, neg = this._precomp.neg;
-            if(!neg[0]) neg[0] = pos[0].negate();
- 
-            const len = 1 << Math.max(0, width - 2);
-            if(len === 1) return { pos, neg };
- 
-            const twice = this._double ?? (this._double = this.double());
-            for(let i = pos.length; i < len; i++) {
-                pos[i] = twice.add(pos[i - 1]);
-                neg[i] = pos[i].negate();
-            }
- 
-            return { pos, neg };
+        toBytes(isCompressed = false): TRet<Uint8Array> {
+            if(isCompressed) return field.toBytes(this.compress()) as TRet<Uint8Array>;
+            return concatBytes(field.toBytes(this.x), field.toBytes(this.y));
         }
 
-        mulWnaf(f: BN): Point {
-            let width = getWindowSize(f.bitLength());
-            width = Math.max(2, Math.min(16, width));
- 
-            const { pos, neg } = this.precomp(width);
-            const wnaf = windowNaf(width, f);
- 
-            let R: Point = Point.ZERO;
-            let i = wnaf.length;
-            if(i > 1) {
-                const wi = wnaf[--i];
-                const digit = wi >> 16;
-                let zeroes = wi & 0xffff;
- 
-                const n = Math.abs(digit);
-                const table = digit < 0 ? neg : pos;
-                if((n << 2) < (1 << width)) {
-                    const highest = bitLength(n);
-                    const scale = width - highest;
-                    const lowBits = n ^ (1 << (highest - 1));
- 
-                    const i1 = (1 << (width - 1)) - 1;
-                    const i2 = (lowBits << scale) + 1;
-                    R = table[i1 >>> 1].add(table[i2 >>> 1]);
- 
-                    zeroes -= scale;
-                }
-                else R = table[n >>> 1];
-
-                R = R.timesPow2(zeroes);
-            }
-
-            while(i > 0) {
-                const wi = wnaf[--i], digit = wi >> 16;
- 
-                const table = digit < 0 ? neg : pos; 
-                R = R.double().add(table[Math.abs(digit) >>> 1]);
-                R = R.timesPow2(wi & 0xffff);
-            }
-
-            return R;
-        }
-
-        mulAdd(k: BN, Q: Point, l: BN): Point {
-            const m = Math.max(k.bitLength(), l.bitLength()),
-                Z = this.add(Q);
-            let R = Point.ZERO.clone();
-            for(let i = m - 1; i >= 0; --i) {
-                R = R.double();
-                if (k.testn(i)) {
-                    if (l.testn(i)) {
-                        R = R.add(Z);
-                        continue;
-                    }
-                    R = R.add(this);
-                    continue;
-                }
-                if (!l.testn(i)) continue;
-                R = R.add(Q);
-            }
-
-            return R;
-        }
-
-        /** Deserialize point from bytes (compressed/uncompressed) */
         static fromBytes(bytes: TArg<Uint8Array>): Point {
-            // Uncompressed
-            if(bytes.length == pointByteLength) return new Point(
-                toInternal(field.fromHexStringOrBytes(bytes.subarray(0, field.LENGTH))),
-                toInternal(field.fromHexStringOrBytes(bytes.subarray(field.LENGTH)))
+            let p: Point;
+            if(bytes.length === pointByteLength) p = Point.fromAffine(
+                field.fromBytes(bytes.subarray(0, field.LENGTH)),
+                field.fromBytes(bytes.subarray(field.LENGTH))
             );
-            // Compressed (need to recover y-coord)
-            else if(bytes.length == field.LENGTH) {
-                const xExt = field.fromHexStringOrBytes(bytes);
-                const bit = xExt.testn(0);
-                xExt.setn(0, 0);
-
-                const traceX = onb ? field.traceOnb(xExt) : field.trace(xExt);
-                if((traceX === 1 && parameters.a === 0) || (traceX === 0 && parameters.a === 1))
-                    xExt.setn(0, 1);
-
-                const x = toInternal(xExt);
-                const x2 = field.sqr(x);
-                const rhs = field.mul(x2, x);
-                if(parameters.a === 1) rhs.ixor(x2);
-                rhs.ixor(b);
-
-                const z = field.solve_quad(field.div(rhs, x2));
-                const traceZ = field.trace(z);
-                if((traceZ === 0 && bit) || (traceZ === 1 && !bit))
-                    field.invBit(z, 0);
-
-                return new Point(x, field.mul(z, x));
-            }
-            else
+            else if(bytes.length === field.LENGTH) {
+                const { x, y } = _decompressPoint(field, parameters.a, b, bytes);
+                p = Point.fromAffine(x, y);
+            } else
                 throw new Error(`Invalid bytes length. Must be ${pointByteLength} for uncompressed and ${field.LENGTH} for compressed`);
+
+            if(p.isZero()) throw new Error("Invalid point: point at infinity");
+            return p;
         }
     }
 
-    // Precompute
-    Point.BASE.precomp(4);
+    Point.BASE = Point.fromAffine(
+        field.fromBytes(hexToBytesUnpadded(parameters.Gx)),
+        field.fromBytes(hexToBytesUnpadded(parameters.Gy))
+    );
 
     return Object.freeze({
         Field: field, Point,
         ORDER: order,
-        MASK: order.bitLength() - 1,
-        parameters, lengths,
-        isOnb: !!onb,
-        toInternalField: toInternal,
-        toExternalField: toExternal
+        MASK: orderBits - 1,
+        parameters, lengths
     });
 }

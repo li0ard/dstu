@@ -21,8 +21,6 @@ npm i @li0ard/dstu
 ## Supported algorithms
 
 - Curves and ECDSA (DSTU 4145-2002)
-    - Supports polynomial and optimal normal basis
-    - Supports ECDH
 - Kalyna cipher (DSTU 7624:2014)
 - Kupyna hash function (DSTU 7564:2014)
     - Supports KMAC
@@ -45,18 +43,3 @@ npm i @li0ard/dstu
 - Key wrapping (KW)
     - Supports [`Dstu7624Wrap`/`GOST28147Wrap`](https://zakon.rada.gov.ua/laws/show/z0108-13)
 - XEX Tweakable Block Ciphertext Stealing (XTS)
-
-## Supported curves
-
-| Bits | Polynomial<br>(PB) | Optimal normal<br>(ONB) | Test curve |
-|:----:|:------------------:|:-----------------------:|:----------:|
-|  163 |         ✅         |                         |     ✅     |
-|  167 |         ✅         |                         |            |
-|  173 |         ✅         |           ✅            |  ✅ (ONB)  |
-|  179 |         ✅         |           ✅            |            |
-|  191 |         ✅         |           ✅            |            |
-|  233 |         ✅         |           ✅            |            |
-|  257 |         ✅         |                         |            |
-|  307 |         ✅         |                         |            |
-|  367 |         ✅         |                         |            |
-|  431 |         ✅         |           ✅            |            |

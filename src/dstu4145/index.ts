@@ -1,43 +1,45 @@
-import { abool, abytes, concatBytes, randomBytes, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abool, abytes, bytesToNumberBE, concatBytes, numberToBytesBE, randomBytes, type TArg, type TRet } from "@noble/curves/utils.js";
+import type { ECDSA, KeyPair } from "../types.js";
 import { 
     DSTU_163, DSTU_167, DSTU_173, DSTU_179, DSTU_191,
     DSTU_233, DSTU_257, DSTU_307, DSTU_367, DSTU_431,
     type DSTUParameters
 } from "./const.js";
 import { binaryWeierstrass } from "./ec/index.js";
-import BN from "bn.js";
+import { mod } from "@noble/curves/abstract/modular.js";
 import { reverseBytes } from "../utils.js";
-import type { ECDSA, KeyPair } from "../types.js";
 
 /** Create DSTU 4145-2002 signer (Big-Endian) */
 export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
-    const curve = binaryWeierstrass(parameters);
-    const { Field, Point, MASK, lengths } = curve;
+    const curve = binaryWeierstrass(parameters),
+        { Field, Point, ORDER, MASK, lengths } = curve,
+        maskBits = (1n << BigInt(MASK)) - 1n,
+        cofactor = BigInt(parameters.cofactor);
 
-    const getPublicKey = (secretKey: TArg<Uint8Array>, isCompressed = true): TRet<Uint8Array> =>
-        Point.BASE.mul(
-            Field.fromHexStringOrBytes(abytes(secretKey, undefined, "secretKey"))
-        ).negate().toBytes(abool(isCompressed, "isCompressed"));
-
-    /** Computes presign (ephermeral keypair) */
-    const computePresign = (rand?: TArg<Uint8Array>): { Fe: BN, e: BN } => {
-        const e = new BN(rand ?? randomBytes(lengths.scalarByteLength)).imaskn(MASK);
-        if(rand && e.isZero())
-            throw new Error("Invalid custom rand for presign (rand = 0)");
-        else if(e.isZero())
-            return computePresign(rand);
-        const Fe = Point.BASE.mul(e).x;
-        if(Fe.isZero())
-            return computePresign(rand);
-
-        return { Fe, e }
+    const checkSecretKey = (secretKey: TArg<Uint8Array>): bigint => {
+        const d = bytesToNumberBE(secretKey);
+        if(d === 0n || d >= ORDER)
+            throw new Error("Invalid private key, must be in range 1 < key < order");
+        return d;
     }
 
-    /** Converts hash into field element */
-    const prepareHash = (digest: TArg<Uint8Array>) => {
-        let h = curve.toInternalField(Field.hashToField(digest));
-        if (h.isZero()) h = new BN(1);
-        return h;
+    const randomScalar = (rand?: TArg<Uint8Array>): bigint => {
+        for(;;) {
+            const e = bytesToNumberBE(rand ?? randomBytes(lengths.scalarByteLength)) & maskBits;
+            if(e !== 0n) return e;
+            if(rand) throw new Error("Invalid custom rand for presign (rand = 0)");
+        }
+    }
+
+    const prepareHash = (digest: TArg<Uint8Array>): Uint32Array => {
+        const h = Field.hashToField(digest);
+        return Field.isZero(h) ? Field.one() : h;
+    }
+
+    const getPublicKey = (secretKey: TArg<Uint8Array>, isCompressed = true): TRet<Uint8Array> => {
+        abytes(secretKey, undefined, "secretKey");
+        abool(isCompressed, "isCompressed");
+        return Point.BASE.mul(checkSecretKey(secretKey)).negate().toBytes(isCompressed);
     }
 
     const sign = (
@@ -48,23 +50,23 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         abytes(secretKey, undefined, "secretKey");
         abytes(digest, undefined, "digest");
         if(rand) abytes(rand, undefined, "rand");
-        const d = new BN(secretKey),
-            h = prepareHash(digest),
-            { Fe, e } = computePresign(rand);
-        if(d.isZero() || d.gte(curve.ORDER))
-            throw new Error("Invalid private key, must be in range 1 < key < order");
 
-        const r = curve.toExternalField(Field.mul(h, Fe)).imaskn(MASK);
-        if(r.isZero())
-            return sign(secretKey, digest, rand);
-        const s = e.add(d.mul(r)).mod(curve.ORDER);
-        if(s.isZero())
-            return sign(secretKey, digest, rand);
+        const d = checkSecretKey(secretKey), h = prepareHash(digest);
+        for(;;) {
+            const e = randomScalar(rand);
+            const Fe = Point.BASE.mul(e).x;
+            const r = Field.toBigInt(Field.mul(h, Fe)) & maskBits;
+            const s = mod(e + d * r, ORDER);
+            if(Field.isZero(Fe) || r === 0n || s === 0n) {
+                if(rand) throw new Error("Invalid custom rand for presign");
+                continue;
+            }
 
-        return concatBytes(
-            Field.toBytes(s, lengths.scalarByteLength),
-            Field.toBytes(r, lengths.scalarByteLength),
-        );
+            return concatBytes(
+                numberToBytesBE(s, lengths.scalarByteLength),
+                numberToBytesBE(r, lengths.scalarByteLength)
+            );
+        }
     }
 
     const verify = (
@@ -76,16 +78,15 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         abytes(digest, undefined, "digest");
         abytes(signature, lengths.signatureByteLength, "signature");
         const Q = Point.fromBytes(publicKey);
-        const s = Field.fromHexStringOrBytes(signature.subarray(0, lengths.scalarByteLength)),
-            r = Field.fromHexStringOrBytes(signature.subarray(lengths.scalarByteLength));
-        if(s.isZero() || s.gte(curve.ORDER) || r.isZero() || r.gte(curve.ORDER))
+        const s = bytesToNumberBE(signature.subarray(0, lengths.scalarByteLength)),
+            r = bytesToNumberBE(signature.subarray(lengths.scalarByteLength));
+        if(s === 0n || s >= ORDER || r === 0n || r >= ORDER)
             return false;
 
-        const h = prepareHash(digest);
         const R = Point.BASE.mulAdd(s, Q, r);
-        const y = curve.toExternalField(Field.mul(h, R.x)).imaskn(MASK);
+        const y = Field.toBigInt(Field.mul(prepareHash(digest), R.x)) & maskBits;
 
-        return y.eq(r);
+        return y === r;
     }
 
     const getSharedSecret = (
@@ -96,24 +97,19 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         abytes(secretKeyA, undefined, "secretKeyA");
         abytes(publicKeyB, undefined, "publicKeyB");
         abool(withCofactor, "withCofactor");
-        const d = new BN(secretKeyA), Q = Point.fromBytes(publicKeyB);
-        if(d.isZero() || d.gte(curve.ORDER))
-            throw new Error("Invalid private key, must be in range 1 < key < order");
+        const d = checkSecretKey(secretKeyA), Q = Point.fromBytes(publicKeyB);
 
         let R = Q.mul(d);
-        if(withCofactor) R = R.mul(curve.parameters.cofactor);
+        if(withCofactor) R = R.mul(cofactor);
         if(R.isZero())
             throw new Error(`Invalid parameters, shared secret is point at infinity`);
 
-        return Field.toBytes(curve.toExternalField(R.x), lengths.fieldByteLength);
+        return Field.toBytes(R.x, lengths.fieldByteLength) as TRet<Uint8Array>;
     }
 
     const keygen = (isCompressed = true): KeyPair => {
         abool(isCompressed, "isCompressed");
-        const secretKey = Field.toBytes(
-            new BN(randomBytes(lengths.scalarByteLength)).imaskn(MASK),
-            lengths.scalarByteLength
-        );
+        const secretKey = numberToBytesBE(randomScalar(), lengths.scalarByteLength);
         const publicKey = getPublicKey(secretKey, isCompressed);
 
         return { secretKey, publicKey }
@@ -189,10 +185,7 @@ export const dstu4145_le = (parameters: DSTUParameters): ECDSA => {
 }
 
 export * from "./const.js";
-export * from "./ec/expand.js";
-
-// ONB curves don't preinitialized because `multiplyOnb` is slow O(m^3) function
-// You need to initialize them manually via `dstu4145`
+export { expandPoint } from "./ec/expand.js";
 
 /** DSTU 4145-2002 163 bit curve */
 export const dstu163 = /* @__PURE__ */ dstu4145(DSTU_163);
