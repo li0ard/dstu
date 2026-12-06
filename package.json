@@ -37,15 +37,13 @@
   "devDependencies": {
     "@peculiar/asn1-schema": "^3.1.0",
     "@peculiar/asn1-x509": "^3.1.0",
-    "@types/bn.js": "^5.2.0",
     "@types/bun": "latest",
     "typedoc": "^0.28.20",
     "typescript": "^5.9.3"
   },
   "dependencies": {
     "@noble/curves": "^2.4.0",
-    "@noble/hashes": "^2.4.0",
-    "bn.js": "^5.2.5"
+    "@noble/hashes": "^2.4.0"
   },
   "files": ["**/*.js", "**/*.d.ts"],
   "publishConfig": {
