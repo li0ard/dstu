@@ -1,7 +1,7 @@
-import { anumber, concatBytes, type TArg, type TRet, bytesToNumberLE, numberToBytesLE, abytes } from "@noble/curves/utils.js";
+import { anumber, type TArg, type TRet, abytes } from "@noble/hashes/utils.js";
 import type { Cipher, MACMode } from "../types.js";
 import { pad } from "../padding.js";
-import { xorBytes } from "../utils.js";
+import { xorBytes, xorBytesInPlace } from "../utils.js";
 import { keySequences } from "../dstu9311/const.js";
 import type { Dstu9311 } from "../dstu9311/index.js";
 import { isKalyna } from "./_guard.js";
@@ -35,26 +35,31 @@ export const cmac = (cipher: Cipher, q = 16): MACMode => {
     else return Object.freeze({
         compute: (msg: TArg<Uint8Array>): TRet<Uint8Array> => {
             abytes(msg, undefined, "msg");
-            const paddedLength = Math.max(8, (msg.length + 7) & ~7);
-            const paddedData = new Uint8Array(paddedLength);
-            paddedData.set(msg);
-
-            let prev0 = 0n, prev1 = 0n;
-            const feedback = new Uint8Array(cipher.blockSize);
-            for (let i = 0; i < paddedData.length; i += cipher.blockSize) {
-                feedback.set(numberToBytesLE(prev1, 4), 0);
-                feedback.set(numberToBytesLE(prev0, 4), 4);
-
-                const out = (cipher as Dstu9311).proceedBlock(
-                    xorBytes(paddedData.subarray(i, i + cipher.blockSize), feedback),
-                    keySequences.MAC
-                );
-
-                prev0 = bytesToNumberLE(out.subarray(0, 4));
-                prev1 = bytesToNumberLE(out.subarray(4, 8));
+            
+            const feedback = new Uint8Array(cipher.blockSize),
+                block = new Uint8Array(cipher.blockSize),
+                half = cipher.blockSize / 2;
+            
+            const step = () => {
+                const out = (cipher as Dstu9311).proceedBlock(block, keySequences.MAC);
+                feedback.set(out.subarray(half));
+                feedback.set(out.subarray(0, half), half);
             }
 
-            return concatBytes(numberToBytesLE(prev1, 4), numberToBytesLE(prev0, 4)).slice(0, q);
+            const tailOffset = msg.length - (msg.length % cipher.blockSize);
+            for (let i = 0; i < tailOffset; i += cipher.blockSize) {
+                block.set(feedback);
+                xorBytesInPlace(block, msg, i);
+                step();
+            }
+
+            if (msg.length % cipher.blockSize !== 0 || msg.length === 0) {
+                block.set(feedback);
+                xorBytesInPlace(block.subarray(0, msg.length - tailOffset), msg, tailOffset);
+                step();
+            }
+
+            return feedback;
         }
     });
 }

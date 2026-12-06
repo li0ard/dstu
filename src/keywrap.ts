@@ -1,7 +1,8 @@
-import { equalBytes, concatBytes, randomBytes, type TArg, type TRet, abytes, abool } from "@noble/curves/utils.js";
+import { concatBytes, randomBytes, type TArg, type TRet, abytes, abool } from "@noble/hashes/utils.js";
 import { Kalyna256 } from "./kalyna/index.js";
 import { cfb, cmac } from "./modes/index.js";
 import { Dstu9311 } from "./dstu9311/index.js";
+import { equalBytes } from "@noble/curves/utils.js";
 
 const IV1_KALYNA = /* @__PURE__ */ new Uint8Array([
     0x69, 0x73, 0x27, 0x1D, 0x6E, 0x61, 0x1D, 0x06, 0x61, 0x67, 0x15, 0x04, 0x6C, 0x65, 0x50, 0x4C,

@@ -1,8 +1,9 @@
-import { abytes, anumber, equalBytes, concatBytes, type TArg, type TRet } from "@noble/curves/utils.js";
+import { abytes, anumber, concatBytes, type TArg, type TRet } from "@noble/hashes/utils.js";
 import { gmac } from "./gmac.js";
 import type { AEADMode, Cipher } from "../types.js";
 import { xorBytes } from "../utils.js";
 import { assertKalyna } from "./_guard.js";
+import { equalBytes } from "@noble/curves/utils.js";
 
 // CTR for GCM and CCM
 export const half_ctr = (cipher: Cipher, iv: TArg<Uint8Array>) => {
