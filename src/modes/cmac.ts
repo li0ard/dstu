@@ -59,7 +59,7 @@ export const cmac = (cipher: Cipher, q = 16): MACMode => {
                 step();
             }
 
-            return feedback;
+            return feedback.slice(0, q);
         }
     });
 }
