@@ -1,4 +1,4 @@
-import { abool, abytes, bytesToNumberBE, concatBytes, numberToBytesBE, randomBytes, type TArg, type TRet } from "@noble/curves/utils.js";
+import { abool, abytes, bytesToNumberBE, concatBytes, numberToBytesBE, randomBytes } from "@noble/curves/utils.js";
 import type { ECDSA, KeyPair } from "../types.js";
 import { 
     DSTU_163, DSTU_167, DSTU_173, DSTU_179, DSTU_191,
@@ -16,14 +16,14 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         maskBits = (1n << BigInt(MASK)) - 1n,
         cofactor = BigInt(parameters.cofactor);
 
-    const checkSecretKey = (secretKey: TArg<Uint8Array>): bigint => {
+    const checkSecretKey = (secretKey: Uint8Array): bigint => {
         const d = bytesToNumberBE(secretKey);
         if(d === 0n || d >= ORDER)
             throw new Error("Invalid private key, must be in range 1 < key < order");
         return d;
     }
 
-    const randomScalar = (rand?: TArg<Uint8Array>): bigint => {
+    const randomScalar = (rand?: Uint8Array): bigint => {
         for(;;) {
             const e = bytesToNumberBE(rand ?? randomBytes(lengths.scalarByteLength)) & maskBits;
             if(e !== 0n) return e;
@@ -31,22 +31,18 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         }
     }
 
-    const prepareHash = (digest: TArg<Uint8Array>): Uint32Array => {
+    const prepareHash = (digest: Uint8Array): Uint32Array<ArrayBuffer> => {
         const h = Field.hashToField(digest);
         return Field.isZero(h) ? Field.one() : h;
     }
 
-    const getPublicKey = (secretKey: TArg<Uint8Array>, isCompressed = true): TRet<Uint8Array> => {
+    const getPublicKey = (secretKey: Uint8Array, isCompressed = true): Uint8Array<ArrayBuffer> => {
         abytes(secretKey, undefined, "secretKey");
         abool(isCompressed, "isCompressed");
         return Point.BASE.mul(checkSecretKey(secretKey)).negate().toBytes(isCompressed);
     }
 
-    const sign = (
-        secretKey: TArg<Uint8Array>,
-        digest: TArg<Uint8Array>,
-        rand?: TArg<Uint8Array>
-    ): TRet<Uint8Array> => {
+    const sign = (secretKey: Uint8Array, digest: Uint8Array, rand?: Uint8Array): Uint8Array<ArrayBuffer> => {
         abytes(secretKey, undefined, "secretKey");
         abytes(digest, undefined, "digest");
         if(rand) abytes(rand, undefined, "rand");
@@ -69,11 +65,7 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         }
     }
 
-    const verify = (
-        publicKey: TArg<Uint8Array>,
-        digest: TArg<Uint8Array>,
-        signature: TArg<Uint8Array>
-    ): boolean => {
+    const verify = (publicKey: Uint8Array, digest: Uint8Array, signature: Uint8Array): boolean => {
         abytes(publicKey, undefined, "publicKey");
         abytes(digest, undefined, "digest");
         abytes(signature, lengths.signatureByteLength, "signature");
@@ -89,11 +81,7 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         return y === r;
     }
 
-    const getSharedSecret = (
-        secretKeyA: TArg<Uint8Array>,
-        publicKeyB: TArg<Uint8Array>,
-        withCofactor = true
-    ): TRet<Uint8Array> => {
+    const getSharedSecret = (secretKeyA: Uint8Array, publicKeyB: Uint8Array, withCofactor = true): Uint8Array<ArrayBuffer> => {
         abytes(secretKeyA, undefined, "secretKeyA");
         abytes(publicKeyB, undefined, "publicKeyB");
         abool(withCofactor, "withCofactor");
@@ -104,7 +92,7 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         if(R.isZero())
             throw new Error(`Invalid parameters, shared secret is point at infinity`);
 
-        return Field.toBytes(R.x, lengths.fieldByteLength) as TRet<Uint8Array>;
+        return Field.toBytes(R.x, lengths.fieldByteLength);
     }
 
     const keygen = (isCompressed = true): KeyPair => {
@@ -133,35 +121,23 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
 export const dstu4145_le = (parameters: DSTUParameters): ECDSA => {
     const signer = dstu4145(parameters);
 
-    const getPublicKey = (secretKey: TArg<Uint8Array>, isCompressed = true): TRet<Uint8Array> => reverseBytes(
+    const getPublicKey = (secretKey: Uint8Array, isCompressed = true): Uint8Array<ArrayBuffer> => reverseBytes(
         signer.getPublicKey(reverseBytes(secretKey), isCompressed)
     );
 
-    const sign = (
-        secretKey: TArg<Uint8Array>,
-        digest: TArg<Uint8Array>,
-        rand?: TArg<Uint8Array>
-    ): TRet<Uint8Array> => reverseBytes(signer.sign(
+    const sign = (secretKey: Uint8Array, digest: Uint8Array, rand?: Uint8Array): Uint8Array<ArrayBuffer> => reverseBytes(signer.sign(
         reverseBytes(secretKey),
         reverseBytes(digest),
         rand ? reverseBytes(rand) : undefined
     ));
 
-    const verify = (
-        publicKey: TArg<Uint8Array>,
-        digest: TArg<Uint8Array>,
-        signature: TArg<Uint8Array>
-    ): boolean => signer.verify(
+    const verify = (publicKey: Uint8Array, digest: Uint8Array, signature: Uint8Array): boolean => signer.verify(
         reverseBytes(publicKey),
         reverseBytes(digest),
         reverseBytes(signature)
     );
 
-    const getSharedSecret = (
-        secretKeyA: TArg<Uint8Array>,
-        publicKeyB: TArg<Uint8Array>,
-        withCofactor = true
-    ): TRet<Uint8Array> => reverseBytes(signer.getSharedSecret(
+    const getSharedSecret = (secretKeyA: Uint8Array, publicKeyB: Uint8Array, withCofactor = true): Uint8Array<ArrayBuffer> => reverseBytes(signer.getSharedSecret(
         reverseBytes(secretKeyA), reverseBytes(publicKeyB), withCofactor
     ));
 
@@ -187,26 +163,26 @@ export const dstu4145_le = (parameters: DSTUParameters): ECDSA => {
 export { expandPoint } from "./ec/expand.js";
 
 /** DSTU 4145-2002 163 bit curve */
-export const dstu163 = /* @__PURE__ */ dstu4145(DSTU_163);
+export const dstu163: ECDSA = /* @__PURE__ */ dstu4145(DSTU_163);
 /** DSTU 4145-2002 167 bit curve */
-export const dstu167 = /* @__PURE__ */ dstu4145(DSTU_167);
+export const dstu167: ECDSA = /* @__PURE__ */ dstu4145(DSTU_167);
 /** DSTU 4145-2002 173 bit curve */
-export const dstu173 = /* @__PURE__ */ dstu4145(DSTU_173);
+export const dstu173: ECDSA = /* @__PURE__ */ dstu4145(DSTU_173);
 /** DSTU 4145-2002 179 bit curve */
-export const dstu179 = /* @__PURE__ */ dstu4145(DSTU_179);
+export const dstu179: ECDSA = /* @__PURE__ */ dstu4145(DSTU_179);
 /** DSTU 4145-2002 191 bit curve */
-export const dstu191 = /* @__PURE__ */ dstu4145(DSTU_191);
+export const dstu191: ECDSA = /* @__PURE__ */ dstu4145(DSTU_191);
 /** DSTU 4145-2002 233 bit curve */
-export const dstu233 = /* @__PURE__ */ dstu4145(DSTU_233);
+export const dstu233: ECDSA = /* @__PURE__ */ dstu4145(DSTU_233);
 /** DSTU 4145-2002 257 bit curve */
-export const dstu257 = /* @__PURE__ */ dstu4145(DSTU_257);
+export const dstu257: ECDSA = /* @__PURE__ */ dstu4145(DSTU_257);
 /** DSTU 4145-2002 257 bit curve (LE) */
-export const dstu257_le = /* @__PURE__ */ dstu4145_le(DSTU_257);
+export const dstu257_le: ECDSA = /* @__PURE__ */ dstu4145_le(DSTU_257);
 /** DSTU 4145-2002 307 bit curve */
-export const dstu307 = /* @__PURE__ */ dstu4145(DSTU_307);
+export const dstu307: ECDSA = /* @__PURE__ */ dstu4145(DSTU_307);
 /** DSTU 4145-2002 367 bit curve */
-export const dstu367 = /* @__PURE__ */ dstu4145(DSTU_367);
+export const dstu367: ECDSA = /* @__PURE__ */ dstu4145(DSTU_367);
 /** DSTU 4145-2002 431 bit curve */
-export const dstu431 = /* @__PURE__ */ dstu4145(DSTU_431);
+export const dstu431: ECDSA = /* @__PURE__ */ dstu4145(DSTU_431);
 /** DSTU 4145-2002 431 bit curve (LE) */
-export const dstu431_le = /* @__PURE__ */ dstu4145_le(DSTU_431);
+export const dstu431_le: ECDSA = /* @__PURE__ */ dstu4145_le(DSTU_431);

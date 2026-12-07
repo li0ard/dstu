@@ -1,11 +1,11 @@
 import { describe, test, expect } from "bun:test";
 import { gost3431195, gost3431195Hmac } from "./index";
-import { hexToBytes, type TRet } from "@noble/hashes/utils.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 
 const performTest = (
     input: Uint8Array,
-    expected: Uint8Array
-) => expect(gost3431195(input)).toStrictEqual(expected as TRet<Uint8Array>);
+    expected: Uint8Array<ArrayBuffer>
+) => expect(gost3431195(input)).toStrictEqual(expected);
 
 describe("[CORE] GOST 34.311-95", () => {
     test("#1", () => performTest(

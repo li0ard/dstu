@@ -1,4 +1,4 @@
-import { concatBytes, randomBytes, type TArg, type TRet, abytes, abool } from "@noble/hashes/utils.js";
+import { concatBytes, randomBytes, abytes, abool } from "@noble/hashes/utils.js";
 import { Kalyna256 } from "./kalyna/index.js";
 import { cfb, cmac } from "./modes/index.js";
 import { Dstu9311 } from "./dstu9311/index.js";
@@ -14,9 +14,9 @@ const IV1_9311 = /* @__PURE__ */ new Uint8Array([
 ]);
 
 /** Key wrap (`Dstu7624Wrap`/`GOST28147Wrap`) */
-export const keyWrap = (kek: TArg<Uint8Array>, useDstu9311 = false): {
-    wrap: (key: TArg<Uint8Array>, iv?: TArg<Uint8Array>) => TRet<Uint8Array>,
-    unwrap: (wrappedKey: TArg<Uint8Array>) => TRet<Uint8Array>
+export const keyWrap = (kek: Uint8Array, useDstu9311 = false): {
+    wrap: (key: Uint8Array, iv?: Uint8Array) => Uint8Array<ArrayBuffer>,
+    unwrap: (wrappedKey: Uint8Array) => Uint8Array<ArrayBuffer>
 } => {
     if(kek.length != 32) throw new Error("Invalid key length");
     abytes(kek, 32, "kek");
@@ -29,7 +29,7 @@ export const keyWrap = (kek: TArg<Uint8Array>, useDstu9311 = false): {
         finalMode = cfb(cipher, useDstu9311 ? IV1_9311 : IV1_KALYNA, 32);
 
     return Object.freeze({
-        wrap: (key: TArg<Uint8Array>, iv?: TArg<Uint8Array>): TRet<Uint8Array> => {
+        wrap: (key: Uint8Array, iv?: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(key, undefined, "key");
             iv ??= randomBytes(ivLength);
             abytes(iv, ivLength, "iv");
@@ -39,7 +39,7 @@ export const keyWrap = (kek: TArg<Uint8Array>, useDstu9311 = false): {
                 concatBytes(iv, cfb(cipher, iv, 32).encrypt(concatBytes(key, mac))).reverse()
             );
         },
-        unwrap: (wrappedKey: TArg<Uint8Array>): TRet<Uint8Array> => {
+        unwrap: (wrappedKey: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(wrappedKey, undefined, "wrappedKey");
             const dec_wrapped = finalMode.decrypt(wrappedKey).reverse(),
                 iv = dec_wrapped.subarray(0, ivLength),

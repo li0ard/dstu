@@ -1,4 +1,4 @@
-import { abytes, aexists, ahash, aoutput, clean, createHasher, createView, type CHash, type Hash, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes, aexists, ahash, aoutput, clean, createHasher, createView, type CHash, type Hash } from "@noble/hashes/utils.js";
 import { HashMD } from "@noble/hashes/_md.js";
 import { column } from "../kalyna/index.js";
 import { _U32 } from "../utils.js";
@@ -63,7 +63,7 @@ abstract class Kupyna<T extends Kupyna<T>> extends HashMD<T> {
         this.roundClean();
     }
 
-    override digestInto(out: TArg<Uint8Array>) {
+    override digestInto(out: Uint8Array) {
         aexists(this);
         aoutput(out, this);
         this.finished = true;
@@ -164,19 +164,19 @@ abstract class KupynaDerived<T extends Kupyna<T>> implements Hash<KupynaDerived<
     }
     clone(): KupynaDerived<T> { return this._cloneInto(); }
 
-    update(data: TArg<Uint8Array>): this {
+    update(data: Uint8Array): this {
         abytes(data, undefined, "data");
         this.h.update(data);
         return this;
     }
 
-    digest(): TRet<Uint8Array> {
+    digest(): Uint8Array<ArrayBuffer> {
         const buffer = new Uint8Array(this.outputLen);
         this.digestInto(buffer);
 
         return buffer;
     }
-    digestInto(buffer: TArg<Uint8Array>) {
+    digestInto(buffer: Uint8Array) {
         aoutput(buffer, this);
         buffer.set(this.h.digest().subarray(this.slice));
     }
@@ -205,7 +205,7 @@ export class _Kupyna512 extends Kupyna<_Kupyna512> {
  * kupyna256.create().update(new Uint8Array([97, 98, 99])).digest();
  * ```
  */
-export const kupyna256: TRet<CHash<_Kupyna256>> = /* @__PURE__ */ createHasher(() => new _Kupyna256());
+export const kupyna256: CHash<_Kupyna256> = /* @__PURE__ */ createHasher(() => new _Kupyna256());
 
 /**
  * Kupyna-512 hash function
@@ -220,7 +220,7 @@ export const kupyna256: TRet<CHash<_Kupyna256>> = /* @__PURE__ */ createHasher((
  * kupyna512.create().update(new Uint8Array([97, 98, 99])).digest();
  * ```
  */
-export const kupyna512: TRet<CHash<_Kupyna512>> = /* @__PURE__ */ createHasher(() => new _Kupyna512());
+export const kupyna512: CHash<_Kupyna512> = /* @__PURE__ */ createHasher(() => new _Kupyna512());
 
 /** Internal Kupyna-48 hash class */
 export class _Kupyna48 extends KupynaDerived<_Kupyna256> {
@@ -251,7 +251,7 @@ export class _Kupyna384 extends KupynaDerived<_Kupyna512> {
  * kupyna48.create().update(new Uint8Array([97, 98, 99])).digest();
  * ```
  */
-export const kupyna48: TRet<CHash<_Kupyna48>> = /* @__PURE__ */ createHasher(() => new _Kupyna48());
+export const kupyna48: CHash<_Kupyna48> = /* @__PURE__ */ createHasher(() => new _Kupyna48());
 
 /**
  * Kupyna-304 hash function
@@ -266,7 +266,7 @@ export const kupyna48: TRet<CHash<_Kupyna48>> = /* @__PURE__ */ createHasher(() 
  * kupyna304.create().update(new Uint8Array([97, 98, 99])).digest();
  * ```
  */
-export const kupyna304: TRet<CHash<_Kupyna304>> = /* @__PURE__ */ createHasher(() => new _Kupyna304());
+export const kupyna304: CHash<_Kupyna304> = /* @__PURE__ */ createHasher(() => new _Kupyna304());
 
 /**
  * Kupyna-384 hash function
@@ -281,4 +281,4 @@ export const kupyna304: TRet<CHash<_Kupyna304>> = /* @__PURE__ */ createHasher((
  * kupyna384.create().update(new Uint8Array([97, 98, 99])).digest();
  * ```
  */
-export const kupyna384: TRet<CHash<_Kupyna384>> = /* @__PURE__ */ createHasher(() => new _Kupyna384());
+export const kupyna384: CHash<_Kupyna384> = /* @__PURE__ */ createHasher(() => new _Kupyna384());

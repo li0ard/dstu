@@ -1,4 +1,4 @@
-import { abytes, createView, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes, createView } from "@noble/hashes/utils.js";
 import { xorBytes } from "../utils.js";
 import type { Cipher, StreamMode } from "../types.js";
 import { isKalyna } from "./_guard.js";
@@ -6,10 +6,10 @@ import { isKalyna } from "./_guard.js";
 const C1 = 0x01010104, C2 = 0x01010101;
 
 /** Counter (CTR) mode */
-export const ctr = (cipher: Cipher, iv: TArg<Uint8Array>): StreamMode => {
+export const ctr = (cipher: Cipher, iv: Uint8Array): StreamMode => {
     abytes(iv, cipher.blockSize, "iv");
 
-    const incrementCounter = (ctr: TArg<Uint8Array>) => {
+    const incrementCounter = (ctr: Uint8Array) => {
         abytes(ctr);
         if(isKalyna(cipher)) {
             let j = 0;
@@ -24,7 +24,7 @@ export const ctr = (cipher: Cipher, iv: TArg<Uint8Array>): StreamMode => {
     }
 
     return Object.freeze({
-        crypt: (msg: TArg<Uint8Array>): TRet<Uint8Array> => {
+        crypt: (msg: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(msg, undefined, "msg");
             const buf = cipher.encrypt(iv),
                 output = new Uint8Array(msg.length);

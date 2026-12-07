@@ -1,4 +1,4 @@
-import { bytesToNumberBE, concatBytes, type TArg, type TRet } from "@noble/curves/utils.js";
+import { bytesToNumberBE, concatBytes } from "@noble/curves/utils.js";
 import type { DSTUParameters } from "../const.js";
 import { createField } from "../gf2m/index.js";
 import { _decompressPoint, hexToBytesUnpadded } from "./expand.js";
@@ -28,13 +28,13 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
         return eq(lhs, rhs);
     }
 
-    const Madd = (X1: Uint32Array, Z1: Uint32Array, X2: Uint32Array, Z2: Uint32Array, x: Uint32Array): [Uint32Array, Uint32Array] => {
+    const Madd = (X1: Uint32Array, Z1: Uint32Array, X2: Uint32Array, Z2: Uint32Array, x: Uint32Array): [Uint32Array<ArrayBuffer>, Uint32Array<ArrayBuffer>] => {
         const A = mul(X1, Z2), B = mul(Z1, X2), T = mul(A, B);
         const Znew = sqr(add(A, B));
         return [add(mul(Znew, x), T), Znew];
     }
 
-    const Mdouble = (X: Uint32Array, Z: Uint32Array): [Uint32Array, Uint32Array] => {
+    const Mdouble = (X: Uint32Array, Z: Uint32Array): [Uint32Array<ArrayBuffer>, Uint32Array<ArrayBuffer>] => {
         const X2 = sqr(X), Z2 = sqr(Z), T = sqr(mul(Z2, c));
         return [add(sqr(X2), T), mul(X2, Z2)];
     }
@@ -132,12 +132,12 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
             return r;
         }
 
-        toBytes(isCompressed = false): TRet<Uint8Array> {
-            if(isCompressed) return field.toBytes(this.compress()) as TRet<Uint8Array>;
+        toBytes(isCompressed = false): Uint8Array<ArrayBuffer> {
+            if(isCompressed) return field.toBytes(this.compress());
             return concatBytes(field.toBytes(this.x), field.toBytes(this.y));
         }
 
-        static fromBytes(bytes: TArg<Uint8Array>): Point {
+        static fromBytes(bytes: Uint8Array): Point {
             let p: Point;
             if(bytes.length === pointByteLength) p = Point.fromAffine(
                 field.fromBytes(bytes.subarray(0, field.LENGTH)),

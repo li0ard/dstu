@@ -1,19 +1,19 @@
 import { describe, test, expect } from "bun:test";
 import { cfb } from "./cfb";
-import { hexToBytes, type TRet } from "@noble/hashes/utils.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import { alphabet, getTestDstu9311, IV128, IV128_256_rev, IV256, IV256_512, IV512, kalyna128, kalyna128_256_rev, kalyna256, kalyna256_512, kalyna512 } from "./_test_utils.test";
 import type { Cipher } from "../types";
 
 const performTest = (
     cipher: Cipher,
     iv: Uint8Array,
-    pt: Uint8Array,
-    ct: Uint8Array,
+    pt: Uint8Array<ArrayBuffer>,
+    ct: Uint8Array<ArrayBuffer>,
     q = cipher.blockSize
 ) => {
     const mode = cfb(cipher, iv, q);
-    expect(mode.encrypt(pt)).toStrictEqual(ct as TRet<Uint8Array>);
-    expect(mode.decrypt(ct)).toStrictEqual(pt as TRet<Uint8Array>);
+    expect(mode.encrypt(pt)).toStrictEqual(ct);
+    expect(mode.decrypt(ct)).toStrictEqual(pt);
 }
 
 describe("[MODE] CFB", () => {

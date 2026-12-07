@@ -1,5 +1,5 @@
-import type { TArg, TRet } from "@noble/hashes/utils.js";
-import type { BlockMode, Cipher, CipherOrHashFunctionWrapper } from "../types.js";
+import type { FHash } from "@noble/curves/utils.js";
+import type { BlockMode, Cipher } from "../types.js";
 import { abytesAligned } from "../utils.js";
 
 /** Electronic Codebook (ECB) mode */
@@ -7,7 +7,7 @@ export const ecb = (cipher: Cipher): BlockMode => {
     const encrypter = cipher.encrypt.bind(cipher);
     const decrypter = cipher.decrypt.bind(cipher);
 
-    const core = (crypter: CipherOrHashFunctionWrapper, data: TArg<Uint8Array>): TRet<Uint8Array> => {
+    const core = (crypter: FHash, data: Uint8Array): Uint8Array<ArrayBuffer> => {
         abytesAligned(data, cipher.blockSize, "data");
         const output = new Uint8Array(data.length);
         for(let i = 0; i < data.length; i += cipher.blockSize)
@@ -17,7 +17,7 @@ export const ecb = (cipher: Cipher): BlockMode => {
     }
 
     return Object.freeze({
-        encrypt: (plaintext: TArg<Uint8Array>): TRet<Uint8Array> => core(encrypter, plaintext),
-        decrypt: (ciphertext: TArg<Uint8Array>): TRet<Uint8Array> => core(decrypter, ciphertext),
+        encrypt: (plaintext: Uint8Array): Uint8Array<ArrayBuffer> => core(encrypter, plaintext),
+        decrypt: (ciphertext: Uint8Array): Uint8Array<ArrayBuffer> => core(decrypter, ciphertext),
     });
 }

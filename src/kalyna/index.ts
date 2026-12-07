@@ -1,4 +1,4 @@
-import { abool, abytes, anumber, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abool, abytes, anumber } from "@noble/hashes/utils.js";
 import { T, S, MDS_MATRIX_inv, genTable } from "../const.js";
 import type { Cipher } from "../types.js";
 import { _U32, u32ToBytesLE, bytesToU32LE } from "../utils.js";
@@ -61,7 +61,7 @@ export abstract class Kalyna implements Cipher {
     private wordOffsets: number[];
 
     /** Kalyna abstract class */
-    constructor(key: TArg<Uint8Array>, public readonly N: number, isDouble: boolean = false) {
+    constructor(key: Uint8Array, public readonly N: number, isDouble: boolean = false) {
         anumber(N, "N");
         abool(isDouble, "isDouble");
         if(N < 2 || (N & (N - 1)) !== 0) throw new Error("N must be power of 2 and >= 2");
@@ -239,7 +239,7 @@ export abstract class Kalyna implements Cipher {
     }
 
     /** Encrypt block */
-    encrypt(block: TArg<Uint8Array>): TRet<Uint8Array> {
+    encrypt(block: Uint8Array): Uint8Array<ArrayBuffer> {
         abytes(block, this.blockSize, "block");
         const t1 = new Uint32Array(this.N * 2), t2 = new Uint32Array(this.N * 2);
         this.addkey(bytesToU32LE(block), t1, this.erk);
@@ -251,11 +251,11 @@ export abstract class Kalyna implements Cipher {
         }
 
         this.GL(t2, t1, this.erk, this.glOffset * 2);
-        return u32ToBytesLE(t1) as TRet<Uint8Array>;
+        return u32ToBytesLE(t1);
     }
 
     /** Decrypt block */
-    decrypt(block: TArg<Uint8Array>): TRet<Uint8Array> {
+    decrypt(block: Uint8Array): Uint8Array<ArrayBuffer> {
         abytes(block, this.blockSize, "block");
         const t1 = new Uint32Array(this.N * 2), t2 = new Uint32Array(this.N * 2);
         this.subkey(bytesToU32LE(block), t1, this.drk, this.glOffset * 2);
@@ -268,29 +268,29 @@ export abstract class Kalyna implements Cipher {
         }
 
         this.IGL(t2, t1);
-        return u32ToBytesLE(t1) as TRet<Uint8Array>;
+        return u32ToBytesLE(t1);
     }
 }
 
 /** Kalyna 128/128 bit version */
 export class Kalyna128 extends Kalyna {
-    constructor(key: TArg<Uint8Array>) { super(key, 2); }
+    constructor(key: Uint8Array) { super(key, 2); }
 }
 /** Kalyna 128/256 bit version */
 export class Kalyna128_256 extends Kalyna {
-    constructor(key: TArg<Uint8Array>) { super(key, 2, true); }
+    constructor(key: Uint8Array) { super(key, 2, true); }
 }
 
 /** Kalyna 256 bit version */
 export class Kalyna256 extends Kalyna {
-    constructor(key: TArg<Uint8Array>) { super(key, 4); }
+    constructor(key: Uint8Array) { super(key, 4); }
 }
 /** Kalyna 256/512 bit version */
 export class Kalyna256_512 extends Kalyna {
-    constructor(key: TArg<Uint8Array>) { super(key, 4, true); }
+    constructor(key: Uint8Array) { super(key, 4, true); }
 }
 
 /** Kalyna 512 bit version */
 export class Kalyna512 extends Kalyna {
-    constructor(key: TArg<Uint8Array>) { super(key, 8); }
+    constructor(key: Uint8Array) { super(key, 8); }
 }

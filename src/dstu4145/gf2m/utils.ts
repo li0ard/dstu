@@ -1,5 +1,3 @@
-import type { TArg, TRet } from "@noble/hashes/utils.js";
-
 export const SQR_PRECOMP = /* @__PURE__ */ new Uint16Array([
     0x0000, 0x0001, 0x0004, 0x0005, 0x0010, 0x0011, 0x0014, 0x0015,
     0x0040, 0x0041, 0x0044, 0x0045, 0x0050, 0x0051, 0x0054, 0x0055,
@@ -38,7 +36,7 @@ export const SQR_PRECOMP = /* @__PURE__ */ new Uint16Array([
 
 export const WORD_BITS = 32;
 
-const wBitLen = (words: TArg<Uint32Array>): number => {
+const wBitLen = (words: Uint32Array): number => {
     let nz = words.length - 1;
     while(nz >= 0 && words[nz] === 0) nz--;
     if(nz < 0) return 0;
@@ -53,7 +51,7 @@ const wBitLen = (words: TArg<Uint32Array>): number => {
     return nz * WORD_BITS + r;
 }
 
-const mul_1x1 = (offset: number, a: number, b: number, dst: TArg<Uint32Array>) => {
+const mul_1x1 = (offset: number, a: number, b: number, dst: Uint32Array) => {
     const a1 = a & 0x3fffffff,
         a2 = a1 << 1,
         a4 = a2 << 1,
@@ -108,7 +106,7 @@ const mul_1x1 = (offset: number, a: number, b: number, dst: TArg<Uint32Array>) =
 const mul_2x2 = (
     a1: number, a0: number,
     b1: number, b0: number,
-    dst: TArg<Uint32Array>
+    dst: Uint32Array
 ) => {
     mul_1x1(2, a1, b1, dst);
     mul_1x1(0, a0, b0, dst);
@@ -120,7 +118,7 @@ const mul_2x2 = (
     dst[5] = 0;
 }
 
-export const mulWords = (a: TArg<Uint32Array>, b: TArg<Uint32Array>): TRet<Uint32Array> => {
+export const mulWords = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => {
     const out = new Uint32Array(a.length + b.length),
         x22 = new Uint32Array(6);
 
@@ -145,7 +143,7 @@ export const mulWords = (a: TArg<Uint32Array>, b: TArg<Uint32Array>): TRet<Uint3
     return out;
 }
 
-export const sqrWords = (xw: TArg<Uint32Array>): TRet<Uint32Array> => {
+export const sqrWords = (xw: Uint32Array): Uint32Array<ArrayBuffer> => {
     const out = new Uint32Array(xw.length * 2);
     for(let j = 0; j < xw.length; j++) {
         const w = xw[j];
@@ -161,7 +159,7 @@ export const sqrWords = (xw: TArg<Uint32Array>): TRet<Uint32Array> => {
     return out;
 }
 
-export const modWords = (a: TArg<Uint32Array>, poly: TArg<Int32Array>): TRet<Uint32Array> => {
+export const modWords = (a: Uint32Array, poly: Int32Array): Uint32Array<ArrayBuffer> => {
     const dN = Math.floor(poly[0] / WORD_BITS),
         len = Math.max(a.length, dN + 1),
         res = new Uint32Array(len);
@@ -210,7 +208,7 @@ export const modWords = (a: TArg<Uint32Array>, poly: TArg<Int32Array>): TRet<Uin
     return res;
 }
 
-export const invWords = (a: TArg<Uint32Array>, poly: TArg<Uint32Array>): TRet<Uint32Array> => {
+export const invWords = (a: Uint32Array, poly: Uint32Array): Uint32Array<ArrayBuffer> => {
     const len = a.length;
     let uu = new Uint32Array(len),
         vv = new Uint32Array(len),

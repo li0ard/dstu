@@ -1,7 +1,4 @@
-import type { TArg, TRet } from "@noble/hashes/utils.js";
-
-/** Cipher or hash function wrapper */
-export type CipherOrHashFunctionWrapper = (msg: TArg<Uint8Array>) => TRet<Uint8Array>;
+import type { FHash } from "@noble/curves/utils.js";
 
 /** Cipher core */
 export type Cipher = {
@@ -10,9 +7,9 @@ export type Cipher = {
     /** Key size */
     readonly keySize: number;
     /** Encrypt block */
-    encrypt(plaintext: TArg<Uint8Array>): TRet<Uint8Array>;
+    encrypt(plaintext: Uint8Array): Uint8Array<ArrayBuffer>;
     /** Decrypt block */
-    decrypt(ciphertext: TArg<Uint8Array>): TRet<Uint8Array>;
+    decrypt(ciphertext: Uint8Array): Uint8Array<ArrayBuffer>;
 }
 
 export type StreamCipher = {
@@ -21,59 +18,59 @@ export type StreamCipher = {
     /** Key size */
     readonly keySize: number;
     /** Generate keystream word */
-    next_stream(): TRet<Uint8Array>;
+    next_stream(): Uint8Array<ArrayBuffer>;
     /** Perform encryption/decryption */
-    crypt(msg: TArg<Uint8Array>): TRet<Uint8Array>;
+    crypt(msg: Uint8Array): Uint8Array<ArrayBuffer>;
 }
 
 /** Block mode for {@link Cipher} */
 export type BlockMode = {
     /** Encrypt plaintext */
-    encrypt: (plaintext: TArg<Uint8Array>) => TRet<Uint8Array>;
+    encrypt: (plaintext: Uint8Array) => Uint8Array<ArrayBuffer>;
     /** Decrypt ciphertext */
-    decrypt: (ciphertext: TArg<Uint8Array>) => TRet<Uint8Array>;
+    decrypt: (ciphertext: Uint8Array) => Uint8Array<ArrayBuffer>;
 }
 
 /** Stream-like mode for {@link Cipher} */
 export type StreamMode = {
     /** Proceed message */
-    crypt: CipherOrHashFunctionWrapper;
+    crypt: FHash;
 }
 
 /** MAC mode for {@link Cipher} */
 export type MACMode = {
     /** Compute MAC */
-    compute: CipherOrHashFunctionWrapper;
+    compute: FHash;
 }
 
 /** GMAC mode for {@link Cipher} */
 export type GMACMode = {
     /** Compute MAC */
-    compute: (msg: TArg<Uint8Array>, aad?: TArg<Uint8Array>) => TRet<Uint8Array>;
+    compute: (msg: Uint8Array, aad?: Uint8Array) => Uint8Array<ArrayBuffer>;
 }
 
 /** AEAD mode for {@link Cipher} */
 export type AEADMode = {
     /** Seal plaintext and AAD */
-    seal: (plaintext: TArg<Uint8Array>, aad?: TArg<Uint8Array>) => TRet<Uint8Array>;
+    seal: (plaintext: Uint8Array, aad?: Uint8Array) => Uint8Array<ArrayBuffer>;
     /** Open ciphertext and AAD */
-    open: (ciphertext: TArg<Uint8Array>, aad?: TArg<Uint8Array>) => TRet<Uint8Array>;
+    open: (ciphertext: Uint8Array, aad?: Uint8Array) => Uint8Array<ArrayBuffer>;
 }
 
 /** Key wrap mode for {@link Cipher} */
 export type WrapMode = {
     /** Wrap encryption key */
-    wrap: (key: TArg<Uint8Array>) => TRet<Uint8Array>;
+    wrap: (key: Uint8Array) => Uint8Array<ArrayBuffer>;
     /** Unwrap encryption key */
-    unwrap: (wrappedKey: TArg<Uint8Array>) => TRet<Uint8Array>;
+    unwrap: (wrappedKey: Uint8Array) => Uint8Array<ArrayBuffer>;
 }
 
 /** Disk encryption mode for {@link Cipher} */
 export type DiskMode = {
     /** Encrypt disk sector */
-    encrypt: (plaintext: TArg<Uint8Array>, tweak: TArg<Uint8Array>) => TRet<Uint8Array>;
+    encrypt: (plaintext: Uint8Array, tweak: Uint8Array) => Uint8Array<ArrayBuffer>;
     /** Decrypt disk sector */
-    decrypt: (ciphertext: TArg<Uint8Array>, tweak: TArg<Uint8Array>) => TRet<Uint8Array>;
+    decrypt: (ciphertext: Uint8Array, tweak: Uint8Array) => Uint8Array<ArrayBuffer>;
 }
 
 /** ECDSA signer */
@@ -83,7 +80,7 @@ export type ECDSA = {
      * @param isCompressed - Whether to return compact (default), or full key
      * @returns Public key, full when `isCompressed=false`; short when `isCompressed=true`
      */
-    getPublicKey: (secretKey: TArg<Uint8Array>, isCompressed?: boolean) =>TRet<Uint8Array>;
+    getPublicKey: (secretKey: Uint8Array, isCompressed?: boolean) =>Uint8Array<ArrayBuffer>;
     /** 
      * Signs a message hash with a secret key.
      * @param secretKey - Secret key bytes.
@@ -91,7 +88,7 @@ export type ECDSA = {
      * @param rand - Optional parameter for ephemeral key
      * @returns Encoded signature bytes.
      */
-    sign:(secretKey: TArg<Uint8Array>, digest: TArg<Uint8Array>, rand?: TArg<Uint8Array>) => TRet<Uint8Array>;
+    sign:(secretKey: Uint8Array, digest: Uint8Array, rand?: Uint8Array) => Uint8Array<ArrayBuffer>;
     /**
      * Verifies a signature against message hash and public key.
      * @param publicKey - Public key
@@ -99,7 +96,7 @@ export type ECDSA = {
      * @param signature - Encoded signature bytes.
      * @returns Whether the signature is valid.
      */
-    verify: (publicKey: TArg<Uint8Array>, digest: TArg<Uint8Array>, signature: TArg<Uint8Array>) => boolean;
+    verify: (publicKey: Uint8Array, digest: Uint8Array, signature: Uint8Array) => boolean;
     /**
      * Compute the shared secret point from a secret key and peer public key.
      * @param secretKeyA - Local secret key bytes.
@@ -107,7 +104,7 @@ export type ECDSA = {
      * @param withCofactor - Whether to multiply result by curve cofactor? (default - `true`).
      * @returns Encoded shared point.
      */
-    getSharedSecret: (secretKeyA: TArg<Uint8Array>, publicKeyB: TArg<Uint8Array>, withCofactor?: boolean) => TRet<Uint8Array>;
+    getSharedSecret: (secretKeyA: Uint8Array, publicKeyB: Uint8Array, withCofactor?: boolean) => Uint8Array<ArrayBuffer>;
 
     /**
      * Generate a secret/public key pair.
@@ -128,7 +125,7 @@ export type ECDSA = {
 /** Keypair */
 export type KeyPair = {
     /** Secret key */
-    secretKey: TArg<Uint8Array>;
+    secretKey: Uint8Array;
     /** Public key */
-    publicKey: TArg<Uint8Array>;
+    publicKey: Uint8Array;
 }

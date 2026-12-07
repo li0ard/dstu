@@ -1,6 +1,6 @@
 import type { EdwardsOpts } from "@noble/curves/abstract/edwards.js";
 import { Field, mod } from "@noble/curves/abstract/modular.js";
-import { concatBytes, bitGet, bitLen, bytesToNumberBE, randomBytes, type TArg, type TRet, abytes } from "@noble/curves/utils.js";
+import { concatBytes, bitGet, bitLen, bytesToNumberBE, randomBytes, abytes } from "@noble/curves/utils.js";
 import type { KeyPair } from "../types.js";
 
 export const dstu9041Curve = (parameters: EdwardsOpts) => {
@@ -90,11 +90,11 @@ export const dstu9041Curve = (parameters: EdwardsOpts) => {
             return this;
         }
 
-        toBytes(): TRet<Uint8Array> {
+        toBytes(): Uint8Array<ArrayBuffer> {
             return concatBytes(Fp.toBytes(this.x), Fp.toBytes(this.y));
         }
 
-        static fromBytes(bytes: TArg<Uint8Array>): Point {
+        static fromBytes(bytes: Uint8Array): Point {
             if (bytes.length !== 2 * Fp.BYTES)
                 throw new Error(`expected ${2 * Fp.BYTES} bytes, got ${bytes.length}`);
             const x = Fp.fromBytes(bytes.subarray(0, Fp.BYTES)),
@@ -130,7 +130,7 @@ export const dstu9041Curve = (parameters: EdwardsOpts) => {
         }
     }
 
-    const getPublicKey = (secretKey: TArg<Uint8Array>): TRet<Uint8Array> => 
+    const getPublicKey = (secretKey: Uint8Array): Uint8Array<ArrayBuffer> => 
         Point.BASE.multiply(bytesToNumberBE(abytes(secretKey, undefined, "secretKey"))).toBytes();
 
     const keygen = (): KeyPair => {

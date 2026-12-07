@@ -1,18 +1,18 @@
 import { describe, test, expect } from "bun:test";
-import { copyBytes, hexToBytes, type TRet } from "@noble/hashes/utils.js";
+import { copyBytes, hexToBytes } from "@noble/hashes/utils.js";
 import { keyWrap } from "./keywrap";
 import { IV256, KEY256 } from "./modes/_test_utils.test";
 
 const performTest = (
     key: Uint8Array,
     iv: Uint8Array,
-    pt: Uint8Array,
-    ct: Uint8Array,
+    pt: Uint8Array<ArrayBuffer>,
+    ct: Uint8Array<ArrayBuffer>,
     useDstu9311?: boolean
 ) => {
     const mode = keyWrap(key, useDstu9311);
-    expect(mode.wrap(pt, iv)).toStrictEqual(ct as TRet<Uint8Array>);
-    expect(mode.unwrap(ct)).toStrictEqual(pt as TRet<Uint8Array>);
+    expect(mode.wrap(pt, iv)).toStrictEqual(ct);
+    expect(mode.unwrap(ct)).toStrictEqual(pt);
 }
 
 describe("Key wrap", () => {

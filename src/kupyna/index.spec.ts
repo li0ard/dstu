@@ -1,13 +1,13 @@
 import { describe, test, expect } from "bun:test";
 import { kupyna256, kupyna304, kupyna384, kupyna48, kupyna512 } from ".";
-import { hexToBytes, type CHash, type TRet } from "@noble/hashes/utils.js";
+import { hexToBytes, type CHash } from "@noble/hashes/utils.js";
 import { alphabet } from "../modes/_test_utils.test";
 
 const performTest = (
     hash: CHash<any>,
     input: Uint8Array,
-    expected: Uint8Array
-) => expect(hash(input)).toStrictEqual(expected as TRet<Uint8Array>);
+    expected: Uint8Array<ArrayBuffer>
+) => expect(hash(input)).toStrictEqual(expected);
 
 describe("[CORE] Kupyna-48", () => {
     test("#1", () => performTest(

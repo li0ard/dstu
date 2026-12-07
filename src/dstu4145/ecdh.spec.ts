@@ -1,14 +1,14 @@
 // Test vectors from "Наказ № 112 від 14.05.2010 Про затвердження Технічних специфікацій форматів криптографічних повідомлень. Захищені дані"
 import { describe, test, expect } from "bun:test";
 import { dstu163, dstu431 } from ".";
-import { hexToBytes, type TRet } from "@noble/hashes/utils.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import type { ECDSA } from "../types";
 
 const performTest = (
     signer: ECDSA,
     aSk: Uint8Array,
     bSk: Uint8Array,
-    expectedShared: Uint8Array
+    expectedShared: Uint8Array<ArrayBuffer>
 ) => {
     const aPk = signer.getPublicKey(aSk);
     const bPk = signer.getPublicKey(bSk);
@@ -17,8 +17,8 @@ const performTest = (
     const sharedB = signer.getSharedSecret(bSk, aPk);
 
     expect(sharedA).toStrictEqual(sharedB);
-    expect(sharedA).toStrictEqual(expectedShared as TRet<Uint8Array>);
-    expect(sharedB).toStrictEqual(expectedShared as TRet<Uint8Array>);
+    expect(sharedA).toStrictEqual(expectedShared);
+    expect(sharedB).toStrictEqual(expectedShared);
 }
 
 describe("[ECDH] DSTU 4145-2002 (PB)", () => {

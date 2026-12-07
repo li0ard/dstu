@@ -1,8 +1,6 @@
-import type { TArg, TRet } from "@noble/hashes/utils.js";
-
-export const pad = (data: TArg<Uint8Array>, blockSize: number): TRet<Uint8Array> => {
+export const pad = (data: Uint8Array, blockSize: number): Uint8Array<ArrayBuffer> => {
     const remainder = data.length % blockSize;
-    if (remainder === 0) return data as TRet<Uint8Array>;
+    if (remainder === 0) return data as Uint8Array<ArrayBuffer>;
     const padLength = blockSize - remainder;
 
     const padded = new Uint8Array(data.length + padLength);
@@ -12,7 +10,7 @@ export const pad = (data: TArg<Uint8Array>, blockSize: number): TRet<Uint8Array>
     return padded;
 }
 
-export const unpad = (paddedData: TArg<Uint8Array>, blockSize: number): TRet<Uint8Array> => {
+export const unpad = (paddedData: Uint8Array, blockSize: number): Uint8Array<ArrayBuffer> => {
     if (paddedData.length % blockSize !== 0)
         throw new Error("Padded data length must be multiple of block size");
 

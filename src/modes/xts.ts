@@ -1,4 +1,4 @@
-import { abytes, concatBytes, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes, concatBytes } from "@noble/hashes/utils.js";
 import { xorBytes } from "../utils.js";
 import type { Cipher, DiskMode } from "../types.js";
 import { gf2mDouble } from "../gf/index.js";
@@ -9,12 +9,12 @@ export const xts = (cipher: Cipher): DiskMode => {
     assertKalyna(cipher);
 
     const transform = (
-        transform: (block: TArg<Uint8Array>) => TRet<Uint8Array>,
-        block: TArg<Uint8Array>,
-        gamma: TArg<Uint8Array>
-    ): TRet<Uint8Array> => xorBytes(transform(xorBytes(block, gamma)), gamma);
+        transform: (block: Uint8Array) => Uint8Array<ArrayBuffer>,
+        block: Uint8Array,
+        gamma: Uint8Array
+    ): Uint8Array<ArrayBuffer> => xorBytes(transform(xorBytes(block, gamma)), gamma);
 
-    const init = (iv: TArg<Uint8Array>) => {
+    const init = (iv: Uint8Array) => {
         const gamma = cipher.encrypt(iv); 
         const expanded = new Uint8Array(cipher.blockSize);
         expanded.set(gamma);
@@ -23,7 +23,7 @@ export const xts = (cipher: Cipher): DiskMode => {
     }
 
     return Object.freeze({
-        encrypt: (plaintext: TArg<Uint8Array>, tweak: TArg<Uint8Array>): TRet<Uint8Array> => {
+        encrypt: (plaintext: Uint8Array, tweak: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(plaintext, undefined, "plaintext");
             abytes(tweak, undefined, "tweak");
             if (plaintext.length < cipher.blockSize)
@@ -63,7 +63,7 @@ export const xts = (cipher: Cipher): DiskMode => {
 
             return buffer;
         },
-        decrypt: (ciphertext: TArg<Uint8Array>, tweak: TArg<Uint8Array>): TRet<Uint8Array> => {
+        decrypt: (ciphertext: Uint8Array, tweak: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(ciphertext, undefined, "ciphertext");
             abytes(tweak, undefined, "tweak");
             if (ciphertext.length < cipher.blockSize)

@@ -1,4 +1,4 @@
-import { randomBytes, bytesToNumberBE, concatBytes, equalBytes, numberToBytesBE, type TArg, type TRet, abytes } from "@noble/curves/utils.js";
+import { randomBytes, bytesToNumberBE, concatBytes, equalBytes, numberToBytesBE, abytes } from "@noble/curves/utils.js";
 import { kupyna256 } from "../kupyna/index.js";
 import { curve256, curve512, dstu9041Curve } from "./curve.js";
 import { kw } from "../modes/kw.js";
@@ -31,7 +31,7 @@ const dstu9041 = (length: 256 | 512) => {
         STRUCT_BYTES = 1 + HASH_LENGTH_BYTES + 2 + PADDED_MESSAGE_BYTES,
         { Point } = curve, { Fp, Fn } = Point;
 
-    const padMessage = (message: TArg<Uint8Array>): TRet<Uint8Array> => {
+    const padMessage = (message: Uint8Array): Uint8Array<ArrayBuffer> => {
         if(message.length == 0)
             throw new Error("Invalid message length");
         if(message.length > PADDED_MESSAGE_BYTES)
@@ -43,7 +43,7 @@ const dstu9041 = (length: 256 | 512) => {
         return paddedMessage;
     }
 
-    const buildStruct = (message: TArg<Uint8Array>): TRet<Uint8Array> => {
+    const buildStruct = (message: Uint8Array): Uint8Array<ArrayBuffer> => {
         abytes(message);
         const paddedMessage = padMessage(message),
             messageLength = numberToBytesBE(message.length * 8, 2),
@@ -58,7 +58,7 @@ const dstu9041 = (length: 256 | 512) => {
         return struct;
     }
 
-    const parseStruct = (struct: TArg<Uint8Array>): TRet<Uint8Array> => {
+    const parseStruct = (struct: Uint8Array): Uint8Array<ArrayBuffer> => {
         abytes(struct, STRUCT_BYTES, "struct");
         if(struct[0] != ID_KUPYNA256) throw new Error("Invalid hash ID");
 
@@ -91,7 +91,7 @@ const dstu9041 = (length: 256 | 512) => {
     return Object.freeze({
         getPublicKey: curve.getPublicKey,
         keygen: curve.keygen,
-        encrypt: (plaintext: TArg<Uint8Array>, publicKey: TArg<Uint8Array>, rand?: TArg<Uint8Array>): TRet<Uint8Array> => {
+        encrypt: (plaintext: Uint8Array, publicKey: Uint8Array, rand?: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(plaintext, undefined, "plaintext");
             abytes(publicKey, undefined, "publicKey");
             if(rand) abytes(rand);
@@ -106,7 +106,7 @@ const dstu9041 = (length: 256 | 512) => {
 
             return concatBytes(r, ciphertext);
         },
-        decrypt: (ciphertext: TArg<Uint8Array>, privateKey: TArg<Uint8Array>): TRet<Uint8Array> => {
+        decrypt: (ciphertext: Uint8Array, privateKey: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(ciphertext, length / 2, "ciphertext");
             abytes(privateKey, undefined, "privateKey");
             const r = bytesToNumberBE(ciphertext.subarray(0, STRUCT_BYTES));

@@ -1,7 +1,8 @@
-import { abytes, aexists, aoutput, clean, createHasher, createView, type CHash, type TArg, type TRet } from "@noble/hashes/utils.js";
-import { Dstu9311, DKE_1 } from "../dstu9311/index.js";
+import { abytes, aexists, aoutput, clean, createHasher, createView, type CHash } from "@noble/hashes/utils.js";
+import { Dstu9311 } from "../dstu9311/index.js";
 import { _HMAC } from "@noble/hashes/hmac.js";
 import { HashMD } from "@noble/hashes/_md.js";
+import { DKE_1 } from "../dstu9311/const.js";
 
 const C3 = /* @__PURE__ */ new Uint8Array([
     0xff, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00, 0xff,
@@ -19,13 +20,13 @@ const U = /* @__PURE__ */ new Uint8Array(32),
     TMP = /* @__PURE__ */ new Uint8Array(8),
     CT = /* @__PURE__ */ new Uint8Array(8);
 
-const A = (x: TArg<Uint8Array>) => {
+const A = (x: Uint8Array) => {
     for (let i = 0; i < 8; i++) TMP[i] = x[24 + i] ^ x[16 + i];
     x.copyWithin(8, 0, 24);
     x.set(TMP);
 }
 
-const chi = (y: TArg<Uint8Array>) => {
+const chi = (y: Uint8Array) => {
     const a = y[30] ^ y[28] ^ y[26] ^ y[24] ^ y[6] ^ y[0],
         b = y[31] ^ y[29] ^ y[27] ^ y[25] ^ y[7] ^ y[1];
     y.copyWithin(2, 0, 30);
@@ -33,23 +34,20 @@ const chi = (y: TArg<Uint8Array>) => {
     y[1] = b;
 }
 
-const deriveKey = (u: TArg<Uint8Array>, v: TArg<Uint8Array>) => {
+const deriveKey = (u: Uint8Array, v: Uint8Array) => {
     for (let n = 0; n < 32; n++) {
         const i = 31 - (n >> 2) - ((n & 3) << 3);
         KEY[n] = u[i] ^ v[i];
     }
 }
 
-const encrypt = (cipher: Dstu9311, plaintext: TArg<Uint8Array>, offset: number) => {
+const encrypt = (cipher: Dstu9311, plaintext: Uint8Array, offset: number) => {
     for (let i = 0; i < 8; i++) CT[i] = plaintext[offset + 7 - i];
     const e = cipher.encrypt(CT);
     for (let i = 0; i < 8; i++) X[offset + i] = e[7 - i];
 }
 
-const _step = (
-    h: TArg<Uint8Array>,
-    sbox: TArg<Uint8Array>
-) => {
+const _step = (h: Uint8Array, sbox: Uint8Array) => {
     deriveKey(h, BLOCK);
     const k1 = new Dstu9311(KEY, sbox);
 
@@ -94,7 +92,7 @@ export class _Gost3431195 extends HashMD<_Gost3431195> {
     private checksum = new Uint8Array(32);
 
     /** Internal GOST 34.311-95 hash class */
-    constructor(private sbox: TArg<Uint8Array> = DKE_1) {
+    constructor(private sbox: Uint8Array = DKE_1) {
         super(32, 32, 0, true);
         abytes(sbox, 64, "sbox");
     }
@@ -119,7 +117,7 @@ export class _Gost3431195 extends HashMD<_Gost3431195> {
         clean(U, V, W, X, KEY, BLOCK, TMP, CT);
     }
 
-    override digestInto(out: TArg<Uint8Array>) {
+    override digestInto(out: Uint8Array) {
         aexists(this);
         aoutput(out, this);
         this.finished = true;
@@ -168,7 +166,7 @@ export class _Gost3431195 extends HashMD<_Gost3431195> {
  * gost3431195.create().update(new Uint8Array([97, 98, 99])).digest();
  * ```
  */
-export const gost3431195: TRet<CHash<_Gost3431195>> = /* @__PURE__ */ createHasher(() => new _Gost3431195());
+export const gost3431195: CHash<_Gost3431195> = /* @__PURE__ */ createHasher(() => new _Gost3431195());
 
 /**
  * HMAC over GOST 34.311-95 hash function
@@ -176,7 +174,7 @@ export const gost3431195: TRet<CHash<_Gost3431195>> = /* @__PURE__ */ createHash
  * @param key - authentication key bytes
  */
 export class Gost3431195HMAC extends _HMAC<_Gost3431195> {
-    constructor(key: TArg<Uint8Array>) { super(gost3431195, key); }
+    constructor(key: Uint8Array) { super(gost3431195, key); }
 }
 
 /**
@@ -193,5 +191,5 @@ export class Gost3431195HMAC extends _HMAC<_Gost3431195> {
  * const mac = gost3431195Hmac(key, message);
  * ```
  */
-export const gost3431195Hmac = (key: TArg<Uint8Array>, msg: TArg<Uint8Array>): TRet<Uint8Array> =>
-    new Gost3431195HMAC(key).update(msg).digest();
+export const gost3431195Hmac = (key: Uint8Array, message: Uint8Array): Uint8Array<ArrayBuffer> =>
+    new Gost3431195HMAC(key).update(message).digest();

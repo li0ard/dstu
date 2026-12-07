@@ -1,16 +1,16 @@
 import { describe, test, expect } from "bun:test";
 import { cmac } from "./cmac";
-import { hexToBytes, type TRet } from "@noble/hashes/utils.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import { alphabet, getTestDstu9311, kalyna128, kalyna128_256, kalyna512 } from "./_test_utils.test";
 import type { Cipher } from "../types";
 
 const performTest = (
     cipher: Cipher,
     msg: Uint8Array,
-    mac: Uint8Array,
+    mac: Uint8Array<ArrayBuffer>,
 ) => {
     const mode = cmac(cipher);
-    expect(mode.compute(msg)).toStrictEqual(mac as TRet<Uint8Array>);
+    expect(mode.compute(msg)).toStrictEqual(mac);
 }
 
 describe("[MODE] CMAC", () => {

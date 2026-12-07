@@ -2,7 +2,8 @@
 
 import { hexToBytes } from "@noble/hashes/utils.js";
 import { Kalyna128, Kalyna128_256, Kalyna256, Kalyna256_512, Kalyna512 } from "../kalyna";
-import { Dstu9311, GOSTR_3411_94_TEST_PARAM_SET } from "../dstu9311";
+import { Dstu9311 } from "../dstu9311";
+import { GOSTR_3411_94_TEST_PARAM_SET } from "../dstu9311/const";
 
 export const alphabet = hexToBytes(
     "000102030405060708090A0B0C0D0E0F" + // 16

@@ -1,4 +1,4 @@
-import { abytes, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes } from "@noble/hashes/utils.js";
 import { T as T_ } from "../const.js";
 import type { StreamCipher } from "../types.js";
 import { _U32 } from "../utils.js";
@@ -45,7 +45,7 @@ export class Strumok implements StreamCipher {
      * Strumok stream cipher
      * @param key Encryption key (256 or 512 bit)
      */
-    constructor(key: TArg<Uint8Array>, iv: TArg<Uint8Array>) {
+    constructor(key: Uint8Array, iv: Uint8Array) {
         abytes(key, undefined, "key");
         abytes(iv, 32, "iv");
         this.keySize = key.length;
@@ -162,14 +162,14 @@ export class Strumok implements StreamCipher {
     }
 
     /** Generate next keystream */
-    next_stream(): TRet<Uint8Array> {
+    next_stream(): Uint8Array<ArrayBuffer> {
         const out = new Uint8Array(S_SIZE * 8);
         this.gen(out);
         return out;
     }
 
     /** Perform encryption/decryption */
-    crypt(msg: TArg<Uint8Array>): TRet<Uint8Array> {
+    crypt(msg: Uint8Array): Uint8Array<ArrayBuffer> {
         abytes(msg, undefined, "msg");
         const out = new Uint8Array(msg.length);
         for (let offset = 0; offset < msg.length; offset += this.ks.length) {

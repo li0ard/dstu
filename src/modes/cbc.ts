@@ -1,15 +1,15 @@
-import { abytes, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes } from "@noble/hashes/utils.js";
 import type { BlockMode, Cipher } from "../types.js";
 import { abytesAligned, xorBytes } from "../utils.js";
 import { assertKalyna } from "./_guard.js";
 
 /** Cipher Block Chaining (CBC) mode */
-export const cbc = (cipher: Cipher, iv: TArg<Uint8Array>): BlockMode => {
+export const cbc = (cipher: Cipher, iv: Uint8Array): BlockMode => {
     assertKalyna(cipher);
     abytes(iv, cipher.blockSize, "iv");
 
     return Object.freeze({
-        encrypt: (plaintext: TArg<Uint8Array>): TRet<Uint8Array> => {
+        encrypt: (plaintext: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytesAligned(plaintext, cipher.blockSize, "plaintext");
             let buf = iv;
 
@@ -22,7 +22,7 @@ export const cbc = (cipher: Cipher, iv: TArg<Uint8Array>): BlockMode => {
 
             return output;
         },
-        decrypt: (ciphertext: TArg<Uint8Array>): TRet<Uint8Array> => {
+        decrypt: (ciphertext: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytesAligned(ciphertext, cipher.blockSize, "ciphertext");
             let buf = iv;
 

@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { gmac } from "./gmac";
-import { hexToBytes, type TRet } from "@noble/hashes/utils.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import { alphabet, kalyna128_256, kalyna256, kalyna256_512, kalyna512 } from "./_test_utils.test";
 import type { Cipher } from "../types";
 
@@ -8,11 +8,11 @@ const performTest = (
     cipher: Cipher,
     msg: Uint8Array,
     aad: Uint8Array,
-    mac: Uint8Array,
+    mac: Uint8Array<ArrayBuffer>,
     q = 16
 ) => {
     const mode = gmac(cipher, q);
-    expect(mode.compute(msg, aad)).toStrictEqual(mac as TRet<Uint8Array>);
+    expect(mode.compute(msg, aad)).toStrictEqual(mac);
 }
 
 describe("[MODE] GMAC", () => {

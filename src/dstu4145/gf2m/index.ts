@@ -12,8 +12,8 @@ export const createField = (m: number, ks: number[]) => {
         polyWords = new Uint32Array(nInv);
     for(const e of polyBits) polyWords[e >>> 5] |= 1 << (e & 31);
 
-    const zero = (): Uint32Array => new Uint32Array(n);
-    const one = (): Uint32Array => { const r = new Uint32Array(n); r[0] = 1; return r; }
+    const zero = (): Uint32Array<ArrayBuffer> => new Uint32Array(n);
+    const one = (): Uint32Array<ArrayBuffer> => { const r = new Uint32Array(n); r[0] = 1; return r; }
 
     const isZero = (a: Uint32Array): boolean => {
         let r = 0;
@@ -27,24 +27,24 @@ export const createField = (m: number, ks: number[]) => {
         return r === 0;
     }
 
-    const add = (a: Uint32Array, b: Uint32Array): Uint32Array => {
+    const add = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => {
         const r = new Uint32Array(n);
         for(let i = 0; i < n; i++) r[i] = a[i] ^ b[i];
         return r;
     }
 
-    const reduce = (w: Uint32Array): Uint32Array => modWords(w, polyBits).subarray(0, n);
+    const reduce = (w: Uint32Array): Uint32Array<ArrayBuffer> => modWords(w, polyBits).subarray(0, n);
 
-    const mul = (a: Uint32Array, b: Uint32Array): Uint32Array => reduce(mulWords(a, b));
+    const mul = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => reduce(mulWords(a, b));
 
-    const div = (a: Uint32Array, b: Uint32Array): Uint32Array => mul(a, invert(b));
+    const div = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => mul(a, invert(b));
 
-    const sqr = (a: Uint32Array): Uint32Array => reduce(sqrWords(a));
+    const sqr = (a: Uint32Array): Uint32Array<ArrayBuffer> => reduce(sqrWords(a));
 
-    const sqrt = (a: Uint32Array): Uint32Array => {
+    const sqrt = (a: Uint32Array): Uint32Array<ArrayBuffer> => {
         let r = a;
         for(let i = 0; i < m - 1; i++) r = sqr(r);
-        return r;
+        return r as Uint32Array<ArrayBuffer>;
     }
 
     let traceMask: Uint32Array | undefined;
@@ -76,26 +76,26 @@ export const createField = (m: number, ks: number[]) => {
         return t as 0 | 1;
     }
 
-    const htrace = (x: Uint32Array): Uint32Array => {
+    const htrace = (x: Uint32Array): Uint32Array<ArrayBuffer> => {
         let ht = x;
         for(let i = 1; i <= (m - 1) >>> 1; i++) ht = add(sqr(sqr(ht)), x);
-        return ht;
+        return ht as Uint32Array<ArrayBuffer>;
     }
 
-    const invert = (a: Uint32Array): Uint32Array => {
+    const invert = (a: Uint32Array): Uint32Array<ArrayBuffer> => {
         const words = new Uint32Array(nInv);
         words.set(a);
         return invWords(words, polyWords).subarray(0, n);
     }
 
-    const solve_quad = (v: Uint32Array): Uint32Array => {
+    const solve_quad = (v: Uint32Array): Uint32Array<ArrayBuffer> => {
         const z = htrace(v);
         if(eq(add(sqr(z), z), v)) return z;
 
         throw new Error("Quadratic equation has no solution");
     }
 
-    const hashToField = (hash: Uint8Array): Uint32Array => {
+    const hashToField = (hash: Uint8Array): Uint32Array<ArrayBuffer> => {
         const r = new Uint32Array(n);
         for(let i = 0; i < hash.length && (i >>> 2) < n; i++)
             r[i >>> 2] |= hash[hash.length - 1 - i] << ((i & 3) * 8);
@@ -104,7 +104,7 @@ export const createField = (m: number, ks: number[]) => {
         return r;
     }
 
-    const fromBytes = (bytes: Uint8Array): Uint32Array => {
+    const fromBytes = (bytes: Uint8Array): Uint32Array<ArrayBuffer> => {
         const r = new Uint32Array(n);
         for(let i = 0; i < bytes.length; i++) {
             const v = bytes[bytes.length - 1 - i], w = i >>> 2;
@@ -116,7 +116,7 @@ export const createField = (m: number, ks: number[]) => {
         return r;
     }
 
-    const toBytes = (a: Uint32Array, length = byteLength): Uint8Array => {
+    const toBytes = (a: Uint32Array, length = byteLength): Uint8Array<ArrayBuffer> => {
         const out = new Uint8Array(length);
         for(let i = 0; i < length; i++) out[length - 1 - i] = a[i >>> 2] >>> ((i & 3) * 8);
         return out;

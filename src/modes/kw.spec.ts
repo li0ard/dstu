@@ -1,17 +1,17 @@
 import { describe, test, expect } from "bun:test";
 import { kw } from "./kw";
-import { hexToBytes, type TRet } from "@noble/hashes/utils.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import { alphabet, kalyna128, kalyna128_256, kalyna256, kalyna256_512, kalyna512 } from "./_test_utils.test";
 import type { Cipher } from "../types";
 
 const performTest = (
     cipher: Cipher,
-    pt: Uint8Array,
-    ct: Uint8Array,
+    pt: Uint8Array<ArrayBuffer>,
+    ct: Uint8Array<ArrayBuffer>
 ) => {
     const mode = kw(cipher);
-    expect(mode.wrap(pt)).toStrictEqual(ct as TRet<Uint8Array>);
-    expect(mode.unwrap(ct)).toStrictEqual(pt as TRet<Uint8Array>);
+    expect(mode.wrap(pt)).toStrictEqual(ct);
+    expect(mode.unwrap(ct)).toStrictEqual(pt);
 }
 
 describe("[MODE] KW", () => {

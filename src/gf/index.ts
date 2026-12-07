@@ -1,4 +1,4 @@
-import { type TArg, type TRet, copyBytes } from "@noble/hashes/utils.js";
+import { copyBytes } from "@noble/hashes/utils.js";
 
 const gf256Tables = /* @__PURE__ */ (() => {
     const exp = new Uint8Array(510),
@@ -28,7 +28,7 @@ const POLY = [
 
 export const getGf2mReductionBytes = (blockSize: number): number[] => POLY[Math.log2(blockSize) - 4];
 
-export const gf2mMultiply = (blockSize: number, a: TArg<Uint8Array>, b: TArg<Uint8Array>): TRet<Uint8Array> => {
+export const gf2mMultiply = (blockSize: number, a: Uint8Array, b: Uint8Array): Uint8Array<ArrayBuffer> => {
     const temp = copyBytes(a),
         result = new Uint8Array(blockSize),
         reductionBytes = getGf2mReductionBytes(blockSize);
@@ -52,7 +52,7 @@ export const gf2mMultiply = (blockSize: number, a: TArg<Uint8Array>, b: TArg<Uin
     return result;
 }
 
-export const gf2mDouble = (blockSize: number, a: TArg<Uint8Array>): TRet<Uint8Array> => {
+export const gf2mDouble = (blockSize: number, a: Uint8Array): Uint8Array<ArrayBuffer> => {
     const result = copyBytes(a);
     const reductionBytes = getGf2mReductionBytes(blockSize);
 

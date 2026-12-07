@@ -1,4 +1,4 @@
-import { anumber, type TArg, type TRet, abytes } from "@noble/hashes/utils.js";
+import { anumber, abytes } from "@noble/hashes/utils.js";
 import type { Cipher, MACMode } from "../types.js";
 import { pad } from "../padding.js";
 import { xorBytes, xorBytesInPlace } from "../utils.js";
@@ -9,7 +9,7 @@ import { isKalyna } from "./_guard.js";
 export const cmac = (cipher: Cipher, q = 16): MACMode => {
     anumber(q, "q");
     if(isKalyna(cipher)) return Object.freeze({
-        compute: (msg: TArg<Uint8Array>): TRet<Uint8Array> => {
+        compute: (msg: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(msg, undefined, "msg");
             let data = msg;
             const zeroBlock = new Uint8Array(cipher.blockSize);
@@ -33,7 +33,7 @@ export const cmac = (cipher: Cipher, q = 16): MACMode => {
         }
     });
     else return Object.freeze({
-        compute: (msg: TArg<Uint8Array>): TRet<Uint8Array> => {
+        compute: (msg: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(msg, undefined, "msg");
             
             const feedback = new Uint8Array(cipher.blockSize),

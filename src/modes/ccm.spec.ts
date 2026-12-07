@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { ccm } from "./ccm";
-import { hexToBytes, type TRet } from "@noble/hashes/utils.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import type { Cipher } from "../types";
 import { alphabet, IV128, IV128_256, IV256, IV256_512, IV512, kalyna128, kalyna128_256, kalyna256, kalyna256_512, kalyna512 } from "./_test_utils.test";
 
@@ -8,14 +8,14 @@ const performTest = (
     cipher: Cipher,
     iv: Uint8Array,
     aad: Uint8Array,
-    msg: Uint8Array,
-    ct: Uint8Array,
+    msg: Uint8Array<ArrayBuffer>,
+    ct: Uint8Array<ArrayBuffer>,
     q?: number,
     Nb?: number
 ) => {
     const mode = ccm(cipher, iv, q, Nb);
-    expect(mode.seal(msg, aad)).toStrictEqual(ct as TRet<Uint8Array>);
-    expect(mode.open(ct, aad)).toStrictEqual(msg as TRet<Uint8Array>);
+    expect(mode.seal(msg, aad)).toStrictEqual(ct);
+    expect(mode.open(ct, aad)).toStrictEqual(msg);
 }
 
 describe("[MODE] CCM", () => {

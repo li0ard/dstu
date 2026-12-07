@@ -1,4 +1,4 @@
-import { abytes, aexists, ahash, aoutput, clean, type CHash, type Hash, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes, aexists, ahash, aoutput, clean, type CHash, type Hash } from "@noble/hashes/utils.js";
 import { kupyna256, type _Kupyna256, kupyna384, type _Kupyna384, kupyna512, type _Kupyna512 } from "./kupyna/index.js";
 
 const dpad = /* @__PURE__ */ Uint8Array.from({ length: 128 }, (_, i) => i === 0 ? 0x80 : 0);
@@ -23,6 +23,7 @@ const kpad64 = /* @__PURE__ */ new Uint8Array([
     0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 ]);
 
+/** Kupyna KMAC */
 abstract class KupynaKMAC<T extends Hash<T>> implements Hash<KupynaKMAC<T>> {
     readonly outputLen: number;
     readonly blockLen: number;
@@ -35,7 +36,7 @@ abstract class KupynaKMAC<T extends Hash<T>> implements Hash<KupynaKMAC<T>> {
     protected destroyed = false;
     private readonly tail = new Uint8Array(12);
 
-    constructor(hash: CHash<T>, kpad: TArg<Uint8Array>, key: TArg<Uint8Array>) {
+    constructor(hash: CHash<T>, kpad: Uint8Array, key: Uint8Array) {
         ahash(hash);
         abytes(kpad, undefined, "kpad");
         abytes(key, undefined, "key");
@@ -64,7 +65,7 @@ abstract class KupynaKMAC<T extends Hash<T>> implements Hash<KupynaKMAC<T>> {
         return to;
     }
 
-    update(data: TArg<Uint8Array>): this {
+    update(data: Uint8Array): this {
         aexists(this);
         abytes(data, undefined, "data");
         this.len += data.length;
@@ -72,13 +73,13 @@ abstract class KupynaKMAC<T extends Hash<T>> implements Hash<KupynaKMAC<T>> {
         return this;
     }
 
-    digest(): TRet<Uint8Array> {
+    digest(): Uint8Array<ArrayBuffer> {
         const buffer = new Uint8Array(this.outputLen);
         this.digestInto(buffer);
         return buffer;
     }
 
-    digestInto(buffer: TArg<Uint8Array>) {
+    digestInto(buffer: Uint8Array) {
         aexists(this);
         aoutput(buffer, this);
         const { len, blockLen, threshold, tail } = this;
@@ -112,27 +113,27 @@ abstract class KupynaKMAC<T extends Hash<T>> implements Hash<KupynaKMAC<T>> {
 
 /** Kupyna KMAC (256 version) */
 export class KupynaKMAC256 extends KupynaKMAC<_Kupyna256> {
-    constructor(key: TArg<Uint8Array>) { super(kupyna256, kpad32, key); }
+    constructor(key: Uint8Array) { super(kupyna256, kpad32, key); }
 }
 
 /** Kupyna KMAC (384 bit version) */
 export class KupynaKMAC384 extends KupynaKMAC<_Kupyna384> {
-    constructor(key: TArg<Uint8Array>) { super(kupyna384, kpad48, key); }
+    constructor(key: Uint8Array) { super(kupyna384, kpad48, key); }
 }
 
 /** Kupyna KMAC (512 bit version) */
 export class KupynaKMAC512 extends KupynaKMAC<_Kupyna512> {
-    constructor(key: TArg<Uint8Array>) { super(kupyna512, kpad64, key); }
+    constructor(key: Uint8Array) { super(kupyna512, kpad64, key); }
 }
 
 /** Kupyna KMAC (256 version) */
-export const kmac256 = (key: TArg<Uint8Array>, msg: TArg<Uint8Array>): TRet<Uint8Array> =>
+export const kmac256 = (key: Uint8Array, msg: Uint8Array): Uint8Array<ArrayBuffer> =>
     new KupynaKMAC256(key).update(msg).digest();
 
 /** Kupyna KMAC (384 version) */
-export const kmac384 = (key: TArg<Uint8Array>, msg: TArg<Uint8Array>): TRet<Uint8Array> =>
+export const kmac384 = (key: Uint8Array, msg: Uint8Array): Uint8Array<ArrayBuffer> =>
     new KupynaKMAC384(key).update(msg).digest();
 
 /** Kupyna KMAC (512 version) */
-export const kmac512 = (key: TArg<Uint8Array>, msg: TArg<Uint8Array>): TRet<Uint8Array> =>
+export const kmac512 = (key: Uint8Array, msg: Uint8Array): Uint8Array<ArrayBuffer> =>
     new KupynaKMAC512(key).update(msg).digest();

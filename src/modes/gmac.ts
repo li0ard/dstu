@@ -1,4 +1,4 @@
-import { abytes, anumber, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes, anumber } from "@noble/hashes/utils.js";
 import type { Cipher, GMACMode } from "../types.js";
 import { gf2mMultiply } from "../gf/index.js";
 import { assertKalyna } from "./_guard.js";
@@ -19,12 +19,12 @@ export const gmac = (cipher: Cipher, q = 16): GMACMode => {
     const H = cipher.encrypt(new Uint8Array(cipher.blockSize));
 
     return Object.freeze({
-        compute: (msg: TArg<Uint8Array>, aad: TArg<Uint8Array> = new Uint8Array()): TRet<Uint8Array> => {
+        compute: (msg: Uint8Array, aad: Uint8Array = new Uint8Array()): Uint8Array<ArrayBuffer> => {
             abytes(msg, undefined, "msg");
             abytes(aad, undefined, "aad");
 
             const B = new Uint8Array(cipher.blockSize);
-            const updateMac = (input: TArg<Uint8Array>) => {
+            const updateMac = (input: Uint8Array) => {
                 for (let i = 0; i < input.length; i += cipher.blockSize) {
                     const n = Math.min(cipher.blockSize, input.length - i);
                     for (let j = 0; j < n; j++) B[j] ^= input[i + j];

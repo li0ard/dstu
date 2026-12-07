@@ -1,12 +1,12 @@
 import { describe, test, expect } from "bun:test";
-
-import { hexToBytes, type TRet } from "@noble/hashes/utils.js";
-import { Dstu9311, GOSTR_3411_94_TEST_PARAM_SET } from ".";
+import { hexToBytes } from "@noble/hashes/utils.js";
+import { Dstu9311 } from ".";
 import type { Cipher } from "../types";
+import { GOSTR_3411_94_TEST_PARAM_SET } from "./const";
 
-const performTest = (cipher: Cipher, pt: Uint8Array, ct: Uint8Array) => {
-    expect(cipher.encrypt(pt)).toStrictEqual(ct as TRet<Uint8Array>);
-    expect(cipher.decrypt(ct)).toStrictEqual(pt as TRet<Uint8Array>);
+const performTest = (cipher: Cipher, pt: Uint8Array<ArrayBuffer>, ct: Uint8Array<ArrayBuffer>) => {
+    expect(cipher.encrypt(pt)).toStrictEqual(ct);
+    expect(cipher.decrypt(ct)).toStrictEqual(pt);
 }
 
 describe("[CORE] DSTU 9311:2024", () => {

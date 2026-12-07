@@ -1,13 +1,13 @@
-import { abytes, createView, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes, createView } from "@noble/hashes/utils.js";
 import { DKE_1, keySequences } from "./const.js";
 import type { Cipher } from "../types.js";
 
-const nibble = (sbox: TArg<Uint8Array>, r: number, i: number): number => {
+const nibble = (sbox: Uint8Array, r: number, i: number): number => {
     const b = sbox[(r << 3) + (i >> 1)];
     return (i & 1) === 0 ? (b >>> 4) : (b & 0x0f);
 }
 
-const genTable = (sbox: TArg<Uint8Array>): TRet<Uint32Array> => {
+const genTable = (sbox: Uint8Array): Uint32Array<ArrayBuffer> => {
     const table = new Uint32Array(4 * 256);
     for (let k = 0; k < 4; k++) {
         for (let v = 0; v < 256; v++) {
@@ -18,14 +18,14 @@ const genTable = (sbox: TArg<Uint8Array>): TRet<Uint32Array> => {
     return table;
 }
 
-const TABLES = /* @__PURE__ */ new WeakMap<Uint8Array, Uint32Array>();
-const getTable = (sbox: TArg<Uint8Array>): TRet<Uint32Array> => {
+const TABLES = /* @__PURE__ */ new WeakMap<Uint8Array, Uint32Array<ArrayBuffer>>();
+const getTable = (sbox: Uint8Array): Uint32Array<ArrayBuffer> => {
     let t = TABLES.get(sbox);
     if (!t) TABLES.set(sbox, t = genTable(sbox));
-    return t as TRet<Uint32Array>;
+    return t;
 }
 
-const G = (v: number, t: TArg<Uint32Array>): number =>
+const G = (v: number, t: Uint32Array): number =>
     t[v & 0xff] ^ t[256 + ((v >>> 8) & 0xff)] ^
     t[512 + ((v >>> 16) & 0xff)] ^ t[768 + (v >>> 24)];
 
@@ -37,10 +37,7 @@ export class Dstu9311 implements Cipher {
     private rk = new Uint32Array(8);
 
     /** DSTU 9311:2024 cipher (Revised DSTU GOST 28147:2009) */
-    constructor(
-        key: TArg<Uint8Array>,
-        private sbox: TArg<Uint8Array> = DKE_1,
-    ) {
+    constructor(key: Uint8Array, private sbox: Uint8Array = DKE_1) {
         abytes(key, this.keySize, "key");
         abytes(sbox, 64, "sbox");
 
@@ -48,7 +45,7 @@ export class Dstu9311 implements Cipher {
         for (let i = 0; i < 8; i++) this.rk[i] = view.getUint32(i * 4, true);
     }
 
-    proceedBlock(block: TArg<Uint8Array>, sequence: number[]): TRet<Uint8Array> {
+    proceedBlock(block: Uint8Array, sequence: number[]): Uint8Array<ArrayBuffer> {
         abytes(block, this.blockSize, "block");
         const inView = createView(block),
             t = getTable(this.sbox);
@@ -68,11 +65,11 @@ export class Dstu9311 implements Cipher {
         return out;
     }
 
-    encrypt(plaintext: TArg<Uint8Array>): TRet<Uint8Array> {
+    encrypt(plaintext: Uint8Array): Uint8Array<ArrayBuffer> {
         return this.proceedBlock(plaintext, keySequences.ENCRYPT);
     }
 
-    decrypt(ciphertext: TArg<Uint8Array>): TRet<Uint8Array> {
+    decrypt(ciphertext: Uint8Array): Uint8Array<ArrayBuffer> {
         return this.proceedBlock(ciphertext, keySequences.DECRYPT);
     }
 }

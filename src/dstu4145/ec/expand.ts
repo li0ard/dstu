@@ -1,4 +1,4 @@
-import { hexToBytes, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import { createField } from "../gf2m/index.js";
 import type { DSTUShortParameters } from "../const.js";
 
@@ -19,20 +19,14 @@ export const _decompressPoint = (
 }
 
 /** Uncompress point without creating full API curve */
-export const expandPoint = (
-    xBytes: TArg<Uint8Array>,
-    params: DSTUShortParameters
-): { x: TRet<Uint8Array>; y: TRet<Uint8Array> } => {
+export const expandPoint = (xBytes: Uint8Array, params: DSTUShortParameters): { x: Uint8Array<ArrayBuffer>; y: Uint8Array<ArrayBuffer> } => {
     const field = createField(params.m, params.ks);
     const { x, y } = _decompressPoint(
         field, params.a,
         field.fromBytes(hexToBytesUnpadded(params.b)), xBytes
     );
 
-    return {
-        x: field.toBytes(x) as TRet<Uint8Array>,
-        y: field.toBytes(y) as TRet<Uint8Array>
-    }
+    return { x: field.toBytes(x), y: field.toBytes(y) }
 }
 
 export const hexToBytesUnpadded = (hex: string) => hexToBytes(hex.length & 1 ? "0" + hex : hex);

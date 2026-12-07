@@ -2,7 +2,7 @@ import { describe, test, expect } from "bun:test";
 import { Strumok } from ".";
 import { hexToBytes } from "@noble/hashes/utils.js";
 
-const proceedTest = (key: Uint8Array, iv: Uint8Array, expected: Uint8Array) => {
+const proceedTest = (key: Uint8Array, iv: Uint8Array, expected: Uint8Array<ArrayBuffer>) => {
     const cipher = new Strumok(key, iv);
     expect(cipher.next_stream().subarray(0, expected.length)).toStrictEqual(expected);
 }

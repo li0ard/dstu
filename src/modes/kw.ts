@@ -1,4 +1,4 @@
-import { abytes, concatBytes, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes, concatBytes } from "@noble/hashes/utils.js";
 import { pad, unpad } from "../padding.js";
 import type { Cipher, WrapMode } from "../types.js";
 import { assertKalyna } from "./_guard.js";
@@ -9,7 +9,7 @@ export const kw = (cipher: Cipher): WrapMode => {
     const half = cipher.blockSize >> 1;
 
     return Object.freeze({
-        wrap: (key: TArg<Uint8Array>): TRet<Uint8Array> => {
+        wrap: (key: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(key, undefined, "key");
             let plaintext;
             if (key.length % cipher.blockSize === 0) plaintext = key;
@@ -54,7 +54,7 @@ export const kw = (cipher: Cipher): WrapMode => {
 
             return concatBytes(B,q);
         },
-        unwrap: (wrappedKey: TArg<Uint8Array>): TRet<Uint8Array> => {
+        unwrap: (wrappedKey: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(wrappedKey, undefined, "wrappedKey");
             if (wrappedKey.length < 2 * cipher.blockSize)
                 throw new Error("Invalid input length: must be at least 2 blocks");

@@ -1,4 +1,4 @@
-import { abytes, anumber, concatBytes, type TArg, type TRet } from "@noble/hashes/utils.js";
+import { abytes, anumber, concatBytes } from "@noble/hashes/utils.js";
 import type { AEADMode, Cipher } from "../types.js";
 import { pad } from "../padding.js";
 import { half_ctr } from "./gcm.js";
@@ -6,7 +6,7 @@ import { assertKalyna } from "./_guard.js";
 import { equalBytes } from "@noble/curves/utils.js";
 
 /** Counter with CBC-MAC (CCM) mode (AEAD) */
-export const ccm = (cipher: Cipher, iv: TArg<Uint8Array>, q = 16, Nb = 4): AEADMode => {
+export const ccm = (cipher: Cipher, iv: Uint8Array, q = 16, Nb = 4): AEADMode => {
     assertKalyna(cipher);
     if(q !== 8 && q !== 16 && q !== 32 && q !== 48 && q !== 64) throw new Error('q must be 8, 16, 32, 48, or 64');
     if (cipher.blockSize < Nb + 1) throw new Error('Cipher block size must be >= Nb + 1');
@@ -15,7 +15,7 @@ export const ccm = (cipher: Cipher, iv: TArg<Uint8Array>, q = 16, Nb = 4): AEADM
     anumber(q, "q");
     anumber(Nb, "Nb");
 
-    const calculateMac = (msg: TArg<Uint8Array>, aad?: TArg<Uint8Array>): TRet<Uint8Array> => {
+    const calculateMac = (msg: Uint8Array, aad?: Uint8Array): Uint8Array<ArrayBuffer> => {
         aad ??= new Uint8Array();
         const G1 = new Uint8Array(cipher.blockSize),
             G2 = new Uint8Array(cipher.blockSize),
@@ -25,7 +25,7 @@ export const ccm = (cipher: Cipher, iv: TArg<Uint8Array>, q = 16, Nb = 4): AEADM
         G1[tmp] = (msg.length > 0 ? 128 : 0) | (q + 32 - (q % 16)) | (Nb - 1);
         G2[0] = aad.length & 0xFF;
 
-        const updateMac = (data: TArg<Uint8Array>) => {
+        const updateMac = (data: Uint8Array) => {
             for (let i = 0; i < data.length; i += cipher.blockSize) {
                 const chunk = data.subarray(i, i + cipher.blockSize);
                 for (let j = 0; j < cipher.blockSize; j++) B[j] ^= chunk[j];
@@ -42,13 +42,13 @@ export const ccm = (cipher: Cipher, iv: TArg<Uint8Array>, q = 16, Nb = 4): AEADM
     const mode = half_ctr(cipher, iv);
 
     return Object.freeze({
-        seal: (plaintext: TArg<Uint8Array>, aad?: TArg<Uint8Array>): TRet<Uint8Array> => {
+        seal: (plaintext: Uint8Array, aad?: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(plaintext, undefined, "plaintext");
             if(aad) abytes(aad, undefined, "aad");
             const mac = calculateMac(plaintext, aad);
             return mode.crypt(concatBytes(plaintext, mac));
         },
-        open: (ciphertext: TArg<Uint8Array>, aad?: TArg<Uint8Array>): TRet<Uint8Array> => {
+        open: (ciphertext: Uint8Array, aad?: Uint8Array): Uint8Array<ArrayBuffer> => {
             abytes(ciphertext, undefined, "ciphertext");
             if(aad) abytes(aad, undefined, "aad");
             const decrypted = mode.crypt(ciphertext);

@@ -1,9 +1,9 @@
-import { bytesToHex, type Hash, type TArg } from "@noble/hashes/utils.js";
+import { bytesToHex, type Hash } from "@noble/hashes/utils.js";
 import { AsnConvert, AsnIntegerArrayBufferConverter, AsnProp, AsnPropTypes, AsnType, AsnTypeTypes, OctetString } from "@peculiar/asn1-schema";
 import { Certificate } from "@peculiar/asn1-x509";
 import { describe, test, expect } from "bun:test";
 import { dstu4145_le, expandPoint } from ".";
-import { DKE_1 } from "../dstu9311";
+import { DKE_1 } from "../dstu9311/const";
 import { kupyna256, kupyna384, kupyna512 } from "../kupyna";
 import { _Gost3431195, gost3431195 } from "../gost34311";
 
@@ -143,7 +143,7 @@ const createSignerFromParameters = (params: ECBinary) => {
     });
 }
 
-const convertOctetStringToBytes = (octet: TArg<ArrayBuffer> | TArg<Uint8Array>) => new Uint8Array(
+const convertOctetStringToBytes = (octet: ArrayBuffer | Uint8Array) => new Uint8Array(
     AsnConvert.parse(octet, OctetString).buffer
 );
 

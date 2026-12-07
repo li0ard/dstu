@@ -1,21 +1,22 @@
 import { describe, test, expect } from "bun:test";
-import { dstu257, dstu4145, dstu431, DSTU_163_TEST } from ".";
-import { hexToBytes, randomBytes, type TRet } from "@noble/hashes/utils.js";
+import { dstu257, dstu4145, dstu431 } from ".";
+import { hexToBytes, randomBytes } from "@noble/hashes/utils.js";
 import type { ECDSA } from "../types";
+import { DSTU_163_TEST } from "./const";
 
 const performTest = (
     signer: ECDSA,
     privateKey: Uint8Array,
     digest: Uint8Array,
     rand: Uint8Array,
-    expectedPk: Uint8Array,
-    expectedSign: Uint8Array
+    expectedPk: Uint8Array<ArrayBuffer>,
+    expectedSign: Uint8Array<ArrayBuffer>
 ) => {
     const publicKey = signer.getPublicKey(privateKey, false);
     const signature = signer.sign(privateKey, digest, rand);
 
-    expect(publicKey).toStrictEqual(expectedPk as TRet<Uint8Array>);
-    expect(signature).toStrictEqual(expectedSign as TRet<Uint8Array>);
+    expect(publicKey).toStrictEqual(expectedPk);
+    expect(signature).toStrictEqual(expectedSign);
     expect(signer.verify(publicKey, digest, signature)).toBeTrue();
 }
 
