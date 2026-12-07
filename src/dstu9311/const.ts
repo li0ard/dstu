@@ -142,6 +142,13 @@ export const GOSTR_3411_94_TEST_PARAM_SET = /* @__PURE__ */ new Uint8Array([
     0x1F, 0xD0, 0x57, 0xA4, 0x92, 0x3E, 0x6B, 0x8C
 ]);
 
+export const sboxes = {
+    DKE_1, DKE_2, DKE_3, DKE_4, DKE_5,
+    DKE_6, DKE_7, DKE_8, DKE_9, DKE_10,
+    GOST_28147_89_TEST_PARAM_SET,
+    GOSTR_3411_94_TEST_PARAM_SET
+}
+
 export const keySequences = {
     ENCRYPT: [
         0, 1, 2, 3, 4, 5, 6, 7,

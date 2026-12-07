@@ -77,4 +77,4 @@ export class Dstu9311 implements Cipher {
     }
 }
 
-export * from "./const.js";
+export { keySequences, sboxes } from "./const.js";

@@ -184,7 +184,6 @@ export const dstu4145_le = (parameters: DSTUParameters): ECDSA => {
     });
 }
 
-export * from "./const.js";
 export { expandPoint } from "./ec/expand.js";
 
 /** DSTU 4145-2002 163 bit curve */
