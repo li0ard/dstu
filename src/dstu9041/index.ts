@@ -1,12 +1,12 @@
 import { randomBytes, bytesToNumberBE, concatBytes, equalBytes, numberToBytesBE, abytes } from "@noble/curves/utils.js";
 import { kupyna256 } from "../kupyna/index.js";
-import { curve256, curve512, dstu9041Curve } from "./curve.js";
+import { curve256, curve384, curve512, dstu9041Curve } from "./curve.js";
 import { kw } from "../modes/kw.js";
 import { Kalyna256, Kalyna512 } from "../kalyna/index.js";
 
 const ID_KUPYNA256 = 1;
 
-const dstu9041 = (length: 256 | 512) => {
+const dstu9041 = (length: 256 | 384 | 512) => {
     let MAX_LENGTH: number,
         HASH_LENGTH_BYTES: number, 
         curve: ReturnType<typeof dstu9041Curve>,
@@ -16,6 +16,12 @@ const dstu9041 = (length: 256 | 512) => {
             MAX_LENGTH = 200;
             HASH_LENGTH_BYTES = 4;
             curve = curve256;
+            Cipher = Kalyna256;
+        break;
+        case 384:
+            MAX_LENGTH = 296;
+            HASH_LENGTH_BYTES = 8;
+            curve = curve384;
             Cipher = Kalyna256;
         break;
         case 512:
@@ -29,6 +35,8 @@ const dstu9041 = (length: 256 | 512) => {
     }
     const PADDED_MESSAGE_BYTES = MAX_LENGTH / 8, 
         STRUCT_BYTES = 1 + HASH_LENGTH_BYTES + 2 + PADDED_MESSAGE_BYTES,
+        keyLength = (length >> 8) << 5, // (length // 256) * 32
+        ALIGNED = STRUCT_BYTES % keyLength === 0,
         { Point } = curve, { Fp, Fn } = Point;
 
     const padMessage = (message: Uint8Array): Uint8Array<ArrayBuffer> => {
@@ -44,7 +52,6 @@ const dstu9041 = (length: 256 | 512) => {
     }
 
     const buildStruct = (message: Uint8Array): Uint8Array<ArrayBuffer> => {
-        abytes(message);
         const paddedMessage = padMessage(message),
             messageLength = numberToBytesBE(message.length * 8, 2),
             digest = kupyna256(concatBytes(messageLength, paddedMessage)).subarray(-HASH_LENGTH_BYTES);
@@ -59,7 +66,6 @@ const dstu9041 = (length: 256 | 512) => {
     }
 
     const parseStruct = (struct: Uint8Array): Uint8Array<ArrayBuffer> => {
-        abytes(struct, STRUCT_BYTES, "struct");
         if(struct[0] != ID_KUPYNA256) throw new Error("Invalid hash ID");
 
         const embeddedHash = struct.subarray(1, HASH_LENGTH_BYTES + 1),
@@ -98,23 +104,26 @@ const dstu9041 = (length: 256 | 512) => {
             const struct = buildStruct(plaintext);
             const e = Fn.create(bytesToNumberBE(rand ?? randomBytes(STRUCT_BYTES))),
                 r = Fp.toBytes(Point.BASE.multiply(e).x),
-                key = Fp.toBytes(Point.fromBytes(publicKey).multiply(e).x);
+                key = Fp.toBytes(Point.fromBytes(publicKey).multiply(e).x).subarray(-keyLength);
 
-            const plaintext_kw = new Uint8Array(2 * STRUCT_BYTES);
-            plaintext_kw.set(struct);
+            let plaintext_kw: Uint8Array = struct;
+            if (ALIGNED) {
+                plaintext_kw = new Uint8Array(2 * STRUCT_BYTES);
+                plaintext_kw.set(struct);
+            }
             const ciphertext = kw(new Cipher(key)).wrap(plaintext_kw);
 
             return concatBytes(r, ciphertext);
         },
         decrypt: (ciphertext: Uint8Array, privateKey: Uint8Array): Uint8Array<ArrayBuffer> => {
-            abytes(ciphertext, length / 2, "ciphertext");
+            abytes(ciphertext, undefined, "ciphertext");
             abytes(privateKey, undefined, "privateKey");
             const r = bytesToNumberBE(ciphertext.subarray(0, STRUCT_BYTES));
             if(!Fp.isValidNot0(r))
                 throw new Error("Invalid ciphertext");
 
             const T = Point.fromX(r).multiply(bytesToNumberBE(privateKey)),
-                key = Fp.toBytes(T.x);
+                key = Fp.toBytes(T.x).subarray(-keyLength);
             const plaintext = kw(new Cipher(key)).unwrap(ciphertext.subarray(STRUCT_BYTES));
 
             return parseStruct(plaintext.subarray(0, STRUCT_BYTES));
@@ -124,5 +133,7 @@ const dstu9041 = (length: 256 | 512) => {
 
 /** DSTU 9041:2020 (256 bit) */
 export const dstu9041_256 = /* @__PURE__ */ dstu9041(256);
+/** DSTU 9041:2020 (348 bit) */
+export const dstu9041_384 = /* @__PURE__ */ dstu9041(384);
 /** DSTU 9041:2020 (512 bit) */
 export const dstu9041_512 = /* @__PURE__ */ dstu9041(512);

@@ -24,7 +24,9 @@ export const kw = (cipher: Cipher): WrapMode => {
                     bitLength >>>= 8;
                 }
 
-                plaintext = pad(withLength, cipher.blockSize);
+                plaintext = withLength.length % cipher.blockSize === 0
+                    ? concatBytes(withLength, Uint8Array.of(0x80), new Uint8Array(cipher.blockSize - 1))
+                    : pad(withLength, cipher.blockSize);
             }
 
             const r = plaintext.length / cipher.blockSize,
