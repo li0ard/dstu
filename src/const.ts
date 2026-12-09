@@ -1,7 +1,7 @@
 import { gf256Multiply } from "./gf/index.js";
 
 export const MDS_MATRIX = /* @__PURE__ */ new Uint32Array([
-    0x08060704, 0x01010501,
+    0x08060704, 0x01010501, // lo, hi
     0x01080607, 0x04010105,
     0x05010806, 0x07040101,
     0x01050108, 0x06070401,
@@ -12,7 +12,7 @@ export const MDS_MATRIX = /* @__PURE__ */ new Uint32Array([
 ]);
 
 export const MDS_MATRIX_inv = /* @__PURE__ */ new Uint32Array([
-    0x2F49D7CA, 0xAD9576A8,
+    0x2F49D7CA, 0xAD9576A8, // lo, hi
     0xA82F49D7, 0xCAAD9576,
     0x76A82F49, 0xD7CAAD95,
     0x9576A82F, 0x49D7CAAD,
