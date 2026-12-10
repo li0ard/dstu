@@ -53,7 +53,7 @@ export const cmac = (cipher: Cipher, q = 16): MACMode => {
                 step();
             }
 
-            if (msg.length % cipher.blockSize !== 0 || msg.length === 0) {
+            if (msg.length % cipher.blockSize !== 0) {
                 block.set(feedback);
                 xorBytesInPlace(block.subarray(0, msg.length - tailOffset), msg, tailOffset);
                 step();

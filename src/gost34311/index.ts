@@ -121,7 +121,7 @@ export class _Gost3431195 extends HashMD<_Gost3431195> {
         aexists(this);
         aoutput(out, this);
         this.finished = true;
-        if (this.pos > 0) {
+        if (this.pos > 0 || this.length === 0) {
             this.buffer.fill(0, this.pos);
             this.process(this.view);
         }
