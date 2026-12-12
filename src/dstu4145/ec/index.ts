@@ -9,7 +9,8 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
 
     const order = bytesToNumberBE(hexToBytesUnpadded(parameters.order)),
         b = field.fromBytes(hexToBytesUnpadded(parameters.b)),
-        c = field.sqrt(b);
+        c = field.sqrt(b),
+        aOne = parameters.a === 1;
     const orderBits = order.toString(2).length,
         scalarByteLength = Math.ceil(orderBits / 8),
         pointByteLength = field.LENGTH * 2;
@@ -24,11 +25,11 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
     const isValidXY = (x: Uint32Array, y: Uint32Array): boolean => {
         const x2 = sqr(x), lhs = add(sqr(y), mul(x, y));
         let rhs = add(mul(x2, x), b);
-        if(parameters.a === 1) rhs = add(rhs, x2);
+        if(aOne) rhs = add(rhs, x2);
         return eq(lhs, rhs);
     }
 
-    const t1 = field.zero(), t2 = field.zero(), t3 = field.zero();
+    const t1 = field.zero(), t2 = field.zero(), t3 = field.zero(), t4 = field.zero(), t5 = field.zero();
 
     const Madd = (X1: Uint32Array, Z1: Uint32Array, X2: Uint32Array, Z2: Uint32Array, x: Uint32Array) => {
         mulTo(t1, X1, Z2);
@@ -48,6 +49,57 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
         sqrTo(X, t1);
         addTo(X, X, t3);
         mulTo(Z, t1, t2);
+    }
+
+    const ldDouble = (X: Uint32Array, Y: Uint32Array, Z: Uint32Array) => {
+        sqrTo(t1, Z);
+        sqrTo(t2, X);
+        mulTo(Z, t1, t2);
+        sqrTo(X, t2);
+        sqrTo(t1, t1);
+        mulTo(t1, t1, b);
+        addTo(X, X, t1);
+        sqrTo(t3, Y);
+        if(aOne) addTo(t3, t3, Z);
+        addTo(t3, t3, t1);
+        mulTo(t3, X, t3);
+        mulTo(t1, t1, Z);
+        addTo(Y, t3, t1);
+    }
+
+    const ldAddMixed = (X: Uint32Array, Y: Uint32Array, Z: Uint32Array, x2: Uint32Array, y2: Uint32Array): void => {
+        if(isZero(Z)) {
+            X.set(x2); Y.set(y2); Z.fill(0); Z[0] = 1;
+            return;
+        }
+
+        mulTo(t1, Z, x2);
+        addTo(t1, t1, X);
+        sqrTo(t2, Z);
+        mulTo(t3, t2, y2);
+        addTo(t3, t3, Y);
+        if(isZero(t1)) {
+            if(isZero(t3)) ldDouble(X, Y, Z);
+            else Z.fill(0);
+            return;
+        }
+
+        mulTo(t4, Z, t1);
+        sqrTo(Z, t4);
+        sqrTo(t5, t1);
+        addTo(t5, t5, t3);
+        mulTo(t2, t4, t5);
+        sqrTo(t5, t3);
+        addTo(X, t5, t2);
+        if(aOne) addTo(X, X, Z);
+        mulTo(t5, x2, Z);
+        addTo(t5, t5, X);
+        mulTo(t2, t3, t4);
+        mulTo(t5, t2, t5);
+        mulTo(t2, y2, Z);
+        addTo(t2, t2, X);
+        mulTo(t2, Z, t2);
+        addTo(Y, t5, t2);
     }
 
     class Point {
@@ -85,7 +137,7 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
                 sqrTo(x2, t3);
                 addTo(x2, x2, t3);
             }
-            if(parameters.a === 1) x2[0] ^= 1;
+            if(aOne) x2[0] ^= 1;
 
             addTo(t1, p.x, x2);
             mulTo(y2, t3, t1);
@@ -136,14 +188,17 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
             const ks = kb.padStart(len, "0"), ls = lb.padStart(len, "0");
             const Z = this.add(Q);
 
-            let R = Point.ZERO;
+            const X = field.zero(), Y = field.zero(), Zr = field.zero();
             for(let i = 0; i < len; i++) {
-                R = R.double();
+                if(!isZero(Zr)) ldDouble(X, Y, Zr);
                 const kBit = ks.charCodeAt(i) === 49, lBit = ls.charCodeAt(i) === 49;
-                if(kBit) R = R.add(lBit ? Z : this);
-                else if(lBit) R = R.add(Q);
+                const P = kBit ? (lBit ? Z : this) : lBit ? Q : undefined;
+                if(P && !P.isZero()) ldAddMixed(X, Y, Zr, P.x, P.y);
             }
-            return R;
+
+            if(isZero(Zr)) return Point.ZERO;
+            const zi = invert(Zr);
+            return new Point(mul(X, zi), mul(Y, sqr(zi)));
         }
 
         compress(): Uint32Array {
