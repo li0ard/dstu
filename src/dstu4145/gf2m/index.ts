@@ -8,7 +8,7 @@ export const createField = (m: number, ks: number[]) => {
         topMask = rem === 0 ? 0xffffffff : 0xffffffff >>> (WORD_BITS - rem),
         byteLength = Math.ceil(m / 8);
 
-    const polyBits = Int32Array.from([m, ...[...ks].sort((a, b) => b - a), 0]),
+    const polyBits = Int32Array.from([m, ...[...ks].sort((a, b) => b - a), 0]), // always set first bit
         polyWords = new Uint32Array(nInv);
     for(const e of polyBits) polyWords[e >>> 5] |= 1 << (e & 31);
 
@@ -50,7 +50,7 @@ export const createField = (m: number, ks: number[]) => {
     let traceMask: Uint32Array | undefined;
     const getTraceMask = () => {
         if(traceMask) return traceMask;
-        const e = new Uint8Array(m + 1); // e_j = coeff of t^(m-j)
+        const e = new Uint8Array(m + 1);
         for(const t of polyBits.subarray(1)) e[m - t] = 1;
         const p = new Uint8Array(m);
         p[0] = m & 1;
