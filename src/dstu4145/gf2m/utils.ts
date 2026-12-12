@@ -28,7 +28,7 @@ const wBitLen = (words: Uint32Array): number => {
 }
 
 const TAB = /* @__PURE__ */ new Int32Array(8);
-const mul_1x1 = (offset: number, a: number, b: number, dst: Uint32Array) => {
+const mul_1x1 = (offset: number, a: number, b: number, out: Uint32Array) => {
     const a1 = a & 0x3fffffff,
         a2 = a1 << 1,
         a4 = a2 << 1;
@@ -77,24 +77,25 @@ const mul_1x1 = (offset: number, a: number, b: number, dst: Uint32Array) => {
         h ^= b >>> 1;
     }
 
-    dst[offset + 1] = h;
-    dst[offset] = l;
+    out[offset + 1] = h;
+    out[offset] = l;
 }
 
-const mul_2x2 = (a1: number, a0: number, b1: number, b0: number, dst: Uint32Array) => {
-    mul_1x1(2, a1, b1, dst);
-    mul_1x1(0, a0, b0, dst);
-    mul_1x1(4, a0 ^ a1, b0 ^ b1, dst);
+const mul_2x2 = (a1: number, a0: number, b1: number, b0: number, out: Uint32Array) => {
+    mul_1x1(2, a1, b1, out);
+    mul_1x1(0, a0, b0, out);
+    mul_1x1(4, a0 ^ a1, b0 ^ b1, out);
 
-    dst[2] ^= dst[5] ^ dst[1] ^ dst[3];
-    dst[1] = dst[3] ^ dst[2] ^ dst[0] ^ dst[4] ^ dst[5];
-    dst[4] = 0;
-    dst[5] = 0;
+    out[2] ^= out[5] ^ out[1] ^ out[3];
+    out[1] = out[3] ^ out[2] ^ out[0] ^ out[4] ^ out[5];
+    out[4] = 0;
+    out[5] = 0;
 }
 
-export const mulWords = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => {
-    const out = new Uint32Array(a.length + b.length),
-        x22 = new Uint32Array(6);
+const X22 = /* @__PURE__ */ new Uint32Array(6);
+export const mulWords = (a: Uint32Array, b: Uint32Array, out: Uint32Array) => {
+    const x22 = X22;
+    out.fill(0, 0, a.length + b.length);
 
     for(let j = 0; j < b.length; j += 2) {
         const y0 = b[j],
@@ -113,81 +114,66 @@ export const mulWords = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffe
             out[j + i + 3] ^= x22[3];
         }
     }
-
-    return out;
 }
 
-export const sqrWords = (xw: Uint32Array): Uint32Array<ArrayBuffer> => {
-    const out = new Uint32Array(xw.length * 2);
+export const sqrWords = (xw: Uint32Array, out: Uint32Array) => {
     for(let j = 0; j < xw.length; j++) {
-        const w = xw[j];
-        if(w === 0) continue;
-
-        const b0 = w & 0xff,
+        const w = xw[j],
+            b0 = w & 0xff,
             b1 = (w >>> 8) & 0xff,
             b2 = (w >>> 16) & 0xff,
             b3 = (w >>> 24) & 0xff;
         out[2 * j] = SQR_PRECOMP[b0] | (SQR_PRECOMP[b1] << 16);
         out[2 * j + 1] = SQR_PRECOMP[b2] | (SQR_PRECOMP[b3] << 16);
     }
-    return out;
 }
 
-export const modWords = (a: Uint32Array, poly: Int32Array): Uint32Array<ArrayBuffer> => {
-    const dN = Math.floor(poly[0] / WORD_BITS),
-        len = Math.max(a.length, dN + 1),
-        res = new Uint32Array(len);
-    res.set(a);
-
-    let j = len - 1;
+export const modWords = (out: Uint32Array, poly: Int32Array) => {
+    const dN = Math.floor(poly[0] / WORD_BITS);
+    let j = out.length - 1;
     while(j > dN) {
-        const zz = res[j];
+        const zz = out[j];
         if(zz === 0) {
             j--;
             continue;
         }
-        res[j] = 0;
+        out[j] = 0;
 
         for(let k = 1; poly[k]; k++) {
             let n = poly[0] - poly[k];
             const d0 = n % WORD_BITS;
             n = Math.floor(n / WORD_BITS);
-            res[j - n] ^= zz >>> d0;
-            if(d0) res[j - n - 1] ^= zz << (WORD_BITS - d0);
+            out[j - n] ^= zz >>> d0;
+            if(d0) out[j - n - 1] ^= zz << (WORD_BITS - d0);
         }
 
         const d0m = poly[0] % WORD_BITS;
-        res[j - dN] ^= zz >>> d0m;
-        if(d0m) res[j - dN - 1] ^= zz << (WORD_BITS - d0m);
+        out[j - dN] ^= zz >>> d0m;
+        if(d0m) out[j - dN - 1] ^= zz << (WORD_BITS - d0m);
     }
 
     while(j === dN) {
-        const d0 = poly[0] % WORD_BITS, zz = res[dN] >>> d0;
+        const d0 = poly[0] % WORD_BITS, zz = out[dN] >>> d0;
         if(zz === 0) break;
         const d1 = WORD_BITS - d0;
 
-        res[dN] = d0 ? (res[dN] << d1) >>> d1 : 0;
-        res[0] ^= zz;
+        out[dN] = d0 ? (out[dN] << d1) >>> d1 : 0;
+        out[0] ^= zz;
 
         for(let k = 1; poly[k]; k++) {
             const n = Math.floor(poly[k] / WORD_BITS),
                 dd0 = poly[k] % WORD_BITS,
                 dd1 = WORD_BITS - dd0;
-            res[n] ^= zz << dd0;
+            out[n] ^= zz << dd0;
             const carry = zz >>> dd1;
-            if(dd0 && carry) res[n + 1] ^= carry;
+            if(dd0 && carry) out[n + 1] ^= carry;
         }
     }
-
-    return res;
 }
 
-export const invWords = (a: Uint32Array, poly: Uint32Array): Uint32Array<ArrayBuffer> => {
-    const len = a.length;
-    let uu = new Uint32Array(len),
-        vv = new Uint32Array(len),
-        bb = new Uint32Array(len),
-        cc = new Uint32Array(len);
+export const invWords = (a: Uint32Array, poly: Uint32Array, s0: Uint32Array, s1: Uint32Array, s2: Uint32Array, s3: Uint32Array): Uint32Array<ArrayBuffer> => {
+    const len = poly.length;
+    let uu = s0.fill(0), vv = s1.fill(0), bb = s2.fill(0), cc = s3.fill(0);
 
     bb[0] = 1;
     uu.set(a);
@@ -242,5 +228,5 @@ export const invWords = (a: Uint32Array, poly: Uint32Array): Uint32Array<ArrayBu
         if(ubits === vbits) ubits = wBitLen(uu);
     }
 
-    return bb;
+    return bb as Uint32Array<ArrayBuffer>;
 }

@@ -27,24 +27,63 @@ export const createField = (m: number, ks: number[]) => {
         return r === 0;
     }
 
-    const add = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => {
-        const r = new Uint32Array(n);
-        for(let i = 0; i < n; i++) r[i] = a[i] ^ b[i];
-        return r;
+    const tmp = new Uint32Array(2 * n),
+        iu = new Uint32Array(nInv), iv = new Uint32Array(nInv),
+        ib = new Uint32Array(nInv), ic = new Uint32Array(nInv),
+        qt = new Uint32Array(n),
+        dq = new Uint32Array(n);
+
+    const addTo = (d: Uint32Array, a: Uint32Array, b: Uint32Array) => {
+        for(let i = 0; i < n; i++) d[i] = a[i] ^ b[i];
     }
 
-    const reduce = (w: Uint32Array): Uint32Array<ArrayBuffer> => modWords(w, polyBits).subarray(0, n);
+    const mulTo = (d: Uint32Array, a: Uint32Array, b: Uint32Array) => {
+        mulWords(a, b, tmp);
+        modWords(tmp, polyBits);
+        for(let i = 0; i < n; i++) d[i] = tmp[i];
+    }
 
-    const mul = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => reduce(mulWords(a, b));
+    const sqrTo = (d: Uint32Array, a: Uint32Array) => {
+        sqrWords(a, tmp);
+        modWords(tmp, polyBits);
+        for(let i = 0; i < n; i++) d[i] = tmp[i];
+    }
 
-    const div = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => mul(a, invert(b));
+    const invertTo = (d: Uint32Array, a: Uint32Array) => {
+        const r = invWords(a, polyWords, iu, iv, ib, ic);
+        for(let i = 0; i < n; i++) d[i] = r[i];
+    }
 
-    const sqr = (a: Uint32Array): Uint32Array<ArrayBuffer> => reduce(sqrWords(a));
+    const divTo = (d: Uint32Array, a: Uint32Array, b: Uint32Array) => {
+        invertTo(dq, b);
+        mulTo(d, a, dq);
+    }
+
+    const add = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => {
+        const r = new Uint32Array(n); addTo(r, a, b); return r;
+    }
+
+    const mul = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => {
+        const r = new Uint32Array(n); mulTo(r, a, b); return r;
+    }
+
+    const sqr = (a: Uint32Array): Uint32Array<ArrayBuffer> => {
+        const r = new Uint32Array(n); sqrTo(r, a); return r;
+    }
+
+    const invert = (a: Uint32Array): Uint32Array<ArrayBuffer> => {
+        const r = new Uint32Array(n); invertTo(r, a); return r;
+    }
+
+    const div = (a: Uint32Array, b: Uint32Array): Uint32Array<ArrayBuffer> => {
+        const r = new Uint32Array(n); divTo(r, a, b); return r;
+    }
 
     const sqrt = (a: Uint32Array): Uint32Array<ArrayBuffer> => {
-        let r = a;
-        for(let i = 0; i < m - 1; i++) r = sqr(r);
-        return r as Uint32Array<ArrayBuffer>;
+        const r = new Uint32Array(n);
+        r.set(a);
+        for(let i = 0; i < m - 1; i++) sqrTo(r, r);
+        return r;
     }
 
     let traceMask: Uint32Array | undefined;
@@ -77,20 +116,21 @@ export const createField = (m: number, ks: number[]) => {
     }
 
     const htrace = (x: Uint32Array): Uint32Array<ArrayBuffer> => {
-        let ht = x;
-        for(let i = 1; i <= (m - 1) >>> 1; i++) ht = add(sqr(sqr(ht)), x);
-        return ht as Uint32Array<ArrayBuffer>;
-    }
-
-    const invert = (a: Uint32Array): Uint32Array<ArrayBuffer> => {
-        const words = new Uint32Array(nInv);
-        words.set(a);
-        return invWords(words, polyWords).subarray(0, n);
+        const ht = new Uint32Array(n);
+        ht.set(x);
+        for(let i = 1; i <= (m - 1) >>> 1; i++) {
+            sqrTo(ht, ht);
+            sqrTo(ht, ht);
+            addTo(ht, ht, x);
+        }
+        return ht;
     }
 
     const solve_quad = (v: Uint32Array): Uint32Array<ArrayBuffer> => {
         const z = htrace(v);
-        if(eq(add(sqr(z), z), v)) return z;
+        sqrTo(qt, z);
+        addTo(qt, qt, z);
+        if(eq(qt, v)) return z;
 
         throw new Error("Quadratic equation has no solution");
     }
@@ -132,6 +172,7 @@ export const createField = (m: number, ks: number[]) => {
         LENGTH: byteLength, WORDS: n,
         zero, one, isZero, eq, add,
         mul, sqr, div, invert, sqrt,
+        addTo, mulTo, sqrTo, divTo, invertTo,
         trace, solve_quad,
         fromBytes, hashToField, toBytes, toBigInt
     });

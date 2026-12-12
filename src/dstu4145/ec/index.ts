@@ -5,7 +5,7 @@ import { _decompressPoint, hexToBytesUnpadded } from "./expand.js";
 
 export const binaryWeierstrass = (parameters: DSTUParameters) => {
     const field = createField(parameters.m, parameters.ks),
-        { add, mul, sqr, div, invert, isZero, eq } = field;
+        { add, mul, sqr, div, invert, isZero, eq, addTo, mulTo, sqrTo, divTo } = field;
 
     const order = bytesToNumberBE(hexToBytesUnpadded(parameters.order)),
         b = field.fromBytes(hexToBytesUnpadded(parameters.b)),
@@ -28,15 +28,26 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
         return eq(lhs, rhs);
     }
 
-    const Madd = (X1: Uint32Array, Z1: Uint32Array, X2: Uint32Array, Z2: Uint32Array, x: Uint32Array): [Uint32Array<ArrayBuffer>, Uint32Array<ArrayBuffer>] => {
-        const A = mul(X1, Z2), B = mul(Z1, X2), T = mul(A, B);
-        const Znew = sqr(add(A, B));
-        return [add(mul(Znew, x), T), Znew];
+    const t1 = field.zero(), t2 = field.zero(), t3 = field.zero();
+
+    const Madd = (X1: Uint32Array, Z1: Uint32Array, X2: Uint32Array, Z2: Uint32Array, x: Uint32Array) => {
+        mulTo(t1, X1, Z2);
+        mulTo(t2, Z1, X2);
+        mulTo(t3, t1, t2);
+        addTo(t1, t1, t2);
+        sqrTo(Z1, t1);
+        mulTo(X1, Z1, x);
+        addTo(X1, X1, t3);
     }
 
-    const Mdouble = (X: Uint32Array, Z: Uint32Array): [Uint32Array<ArrayBuffer>, Uint32Array<ArrayBuffer>] => {
-        const X2 = sqr(X), Z2 = sqr(Z), T = sqr(mul(Z2, c));
-        return [add(sqr(X2), T), mul(X2, Z2)];
+    const Mdouble = (X: Uint32Array, Z: Uint32Array) => {
+        sqrTo(t1, X);
+        sqrTo(t2, Z);
+        mulTo(t3, t2, c);
+        sqrTo(t3, t3);
+        sqrTo(X, t1);
+        addTo(X, X, t3);
+        mulTo(Z, t1, t2);
     }
 
     class Point {
@@ -59,18 +70,27 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
             if(this.isZero()) return p;
             if(p.isZero()) return this;
 
-            let lbd: Uint32Array, x2: Uint32Array;
+            const x2 = field.zero(), y2 = field.zero();
             if(!eq(this.x, p.x)) {
-                lbd = div(add(this.y, p.y), add(this.x, p.x));
-                x2 = add(add(sqr(lbd), lbd), add(this.x, p.x));
+                addTo(t1, this.y, p.y);
+                addTo(t2, this.x, p.x);
+                divTo(t3, t1, t2);
+                sqrTo(x2, t3);
+                addTo(x2, x2, t3);
+                addTo(x2, x2, t2);
             } else {
                 if(!eq(this.y, p.y) || isZero(p.x)) return Point.ZERO;
-                lbd = add(p.x, div(p.y, p.x));
-                x2 = add(sqr(lbd), lbd);
+                divTo(t1, p.y, p.x);
+                addTo(t3, p.x, t1);
+                sqrTo(x2, t3);
+                addTo(x2, x2, t3);
             }
             if(parameters.a === 1) x2[0] ^= 1;
 
-            const y2 = add(add(mul(lbd, add(p.x, x2)), x2), p.y);
+            addTo(t1, p.x, x2);
+            mulTo(y2, t3, t1);
+            addTo(y2, y2, x2);
+            addTo(y2, y2, p.y);
             return new Point(x2, y2);
         }
 
@@ -80,18 +100,18 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
             if(f < 0n) throw new Error("Scalar must be non-negative");
             if(f === 0n || isZero(this.x)) return Point.ZERO;
 
-            let X1 = this.x, Z1 = field.one();
+            const X1 = this.x.slice(), Z1 = field.one();
             const xSqr = sqr(this.x);
-            let X2 = add(sqr(xSqr), b), Z2 = xSqr;
+            const X2 = add(sqr(xSqr), b), Z2 = xSqr.slice();
 
             const bits = f.toString(2);
             for(let i = 1; i < bits.length; i++) {
                 if(bits.charCodeAt(i) === 49) {
-                    [X1, Z1] = Madd(X1, Z1, X2, Z2, this.x);
-                    [X2, Z2] = Mdouble(X2, Z2);
+                    Madd(X1, Z1, X2, Z2, this.x);
+                    Mdouble(X2, Z2);
                 } else {
-                    [X2, Z2] = Madd(X2, Z2, X1, Z1, this.x);
-                    [X1, Z1] = Mdouble(X1, Z1);
+                    Madd(X2, Z2, X1, Z1, this.x);
+                    Mdouble(X1, Z1);
                 }
             }
 

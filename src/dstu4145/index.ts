@@ -14,7 +14,8 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
     const curve = binaryWeierstrass(parameters),
         { Field, Point, ORDER, MASK, lengths } = curve,
         maskBits = (1n << BigInt(MASK)) - 1n,
-        cofactor = BigInt(parameters.cofactor);
+        cofactor = BigInt(parameters.cofactor),
+        tmp = Field.zero();
 
     const checkSecretKey = (secretKey: Uint8Array): bigint => {
         const d = bytesToNumberBE(secretKey);
@@ -51,7 +52,8 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         for(;;) {
             const e = randomScalar(rand);
             const Fe = Point.BASE.mul(e).x;
-            const r = Field.toBigInt(Field.mul(h, Fe)) & maskBits;
+            Field.mulTo(tmp, h, Fe);
+            const r = Field.toBigInt(tmp) & maskBits;
             const s = mod(e + d * r, ORDER);
             if(Field.isZero(Fe) || r === 0n || s === 0n) {
                 if(rand) throw new Error("Invalid custom rand for presign");
@@ -76,7 +78,8 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
             return false;
 
         const R = Point.BASE.mulAdd(s, Q, r);
-        const y = Field.toBigInt(Field.mul(prepareHash(digest), R.x)) & maskBits;
+        Field.mulTo(tmp, prepareHash(digest), R.x);
+        const y = Field.toBigInt(tmp) & maskBits;
 
         return y === r;
     }
