@@ -1,4 +1,4 @@
-import { abool, abytes, bytesToNumberBE, concatBytes, numberToBytesBE, randomBytes } from "@noble/curves/utils.js";
+import { abool, abytes, concatBytes, randomBytes } from "@noble/hashes/utils.js";
 import type { ECDSA, KeyPair } from "../types.js";
 import { 
     DSTU_163, DSTU_167, DSTU_173, DSTU_179, DSTU_191,
@@ -6,41 +6,39 @@ import {
     type DSTUParameters
 } from "./const.js";
 import { binaryWeierstrass } from "./ec/index.js";
-import { mod } from "@noble/curves/abstract/modular.js";
 import { reverseBytes } from "../utils.js";
 
 /** Create DSTU 4145-2002 signer (Big-Endian) */
 export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
     const curve = binaryWeierstrass(parameters),
-        { Field, Point, ORDER, MASK, lengths } = curve,
-        maskBits = (1n << BigInt(MASK)) - 1n,
+        { Fp, Fn, Point, MASK } = curve,
         cofactor = BigInt(parameters.cofactor),
-        tmp = Field.zero();
+        tmp = Fp.zero();
 
     const checkSecretKey = (secretKey: Uint8Array): bigint => {
-        const d = bytesToNumberBE(secretKey);
-        if(d === 0n || d >= ORDER)
+        const d = Fn.fromBytes(secretKey);
+        if(!Fn.isValidNot0(d))
             throw new Error("Invalid private key, must be in range 1 < key < order");
         return d;
     }
 
     const randomScalar = (rand?: Uint8Array): bigint => {
         for(;;) {
-            const e = bytesToNumberBE(rand ?? randomBytes(lengths.scalarByteLength)) & maskBits;
-            if(e !== 0n) return e;
+            const e = Fn.fromBytes(rand ?? randomBytes(Fn.BYTES), true) & MASK;
+            if(e !== Fn.ZERO) return e;
             if(rand) throw new Error("Invalid custom rand for presign (rand = 0)");
         }
     }
 
     const prepareHash = (digest: Uint8Array): Uint32Array<ArrayBuffer> => {
-        const h = Field.hashToField(digest);
-        return Field.isZero(h) ? Field.one() : h;
+        const h = Fp.hashToField(digest);
+        return Fp.isZero(h) ? Fp.one() : h;
     }
 
     const getPublicKey = (secretKey: Uint8Array, isCompressed = true): Uint8Array<ArrayBuffer> => {
         abytes(secretKey, undefined, "secretKey");
         abool(isCompressed, "isCompressed");
-        return Point.BASE.mul(checkSecretKey(secretKey)).negate().toBytes(isCompressed);
+        return Point.BASE.multiply(checkSecretKey(secretKey)).negate().toBytes(isCompressed);
     }
 
     const sign = (secretKey: Uint8Array, digest: Uint8Array, rand?: Uint8Array): Uint8Array<ArrayBuffer> => {
@@ -50,19 +48,19 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
 
         const d = checkSecretKey(secretKey), h = prepareHash(digest);
         for(;;) {
-            const e = randomScalar(rand);
-            const Fe = Point.BASE.mul(e).x;
-            Field.mulTo(tmp, h, Fe);
-            const r = Field.toBigInt(tmp) & maskBits;
-            const s = mod(e + d * r, ORDER);
-            if(Field.isZero(Fe) || r === 0n || s === 0n) {
+            const e = randomScalar(rand),
+                Fe = Point.BASE.multiply(e).x;
+            Fp.mulTo(tmp, h, Fe);
+            const r = Fp.toBigInt(tmp) & MASK,
+                s = Fn.add(e, Fn.mul(d, r)); 
+            if(Fp.isZero(Fe) || Fn.is0(r) || Fn.is0(s)) {
                 if(rand) throw new Error("Invalid custom rand for presign");
                 continue;
             }
 
             return concatBytes(
-                numberToBytesBE(s, lengths.scalarByteLength),
-                numberToBytesBE(r, lengths.scalarByteLength)
+                Fn.toBytes(s),
+                Fn.toBytes(r)
             );
         }
     }
@@ -70,18 +68,18 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
     const verify = (publicKey: Uint8Array, digest: Uint8Array, signature: Uint8Array): boolean => {
         abytes(publicKey, undefined, "publicKey");
         abytes(digest, undefined, "digest");
-        abytes(signature, lengths.signatureByteLength, "signature");
+        abytes(signature, Fn.BYTES * 2, "signature");
         const Q = Point.fromBytes(publicKey);
-        const s = bytesToNumberBE(signature.subarray(0, lengths.scalarByteLength)),
-            r = bytesToNumberBE(signature.subarray(lengths.scalarByteLength));
-        if(s === 0n || s >= ORDER || r === 0n || r >= ORDER)
+        const s = Fn.fromBytes(signature.subarray(0, Fn.BYTES), true),
+            r = Fn.fromBytes(signature.subarray(Fn.BYTES), true);
+        if(!Fn.isValidNot0(s) || !Fn.isValidNot0(r))
             return false;
 
         const R = Point.BASE.mulAdd(s, Q, r);
-        Field.mulTo(tmp, prepareHash(digest), R.x);
-        const y = Field.toBigInt(tmp) & maskBits;
+        Fp.mulTo(tmp, prepareHash(digest), R.x);
+        const y = Fp.toBigInt(tmp) & MASK;
 
-        return y === r;
+        return Fn.eql(y, r);
     }
 
     const getSharedSecret = (secretKeyA: Uint8Array, publicKeyB: Uint8Array, withCofactor = true): Uint8Array<ArrayBuffer> => {
@@ -90,17 +88,17 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         abool(withCofactor, "withCofactor");
         const d = checkSecretKey(secretKeyA), Q = Point.fromBytes(publicKeyB);
 
-        let R = Q.mul(d);
-        if(withCofactor) R = R.mul(cofactor);
-        if(R.isZero())
+        let R = Q.multiply(d);
+        if(withCofactor) R = R.multiply(cofactor);
+        if(R.is0())
             throw new Error(`Invalid parameters, shared secret is point at infinity`);
 
-        return Field.toBytes(R.x, lengths.fieldByteLength);
+        return Fp.toBytes(R.x);
     }
 
     const keygen = (isCompressed = true): KeyPair => {
         abool(isCompressed, "isCompressed");
-        const secretKey = numberToBytesBE(randomScalar(), lengths.scalarByteLength);
+        const secretKey = Fn.toBytes(randomScalar());
         const publicKey = getPublicKey(secretKey, isCompressed);
 
         return { secretKey, publicKey }
@@ -111,8 +109,7 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
         getSharedSecret,
         sign,
         verify,
-        keygen,
-        lengths
+        keygen
     });
 }
 
@@ -159,7 +156,6 @@ export const dstu4145_le = (parameters: DSTUParameters): ECDSA => {
         sign,
         verify,
         keygen,
-        lengths: signer.lengths
     });
 }
 

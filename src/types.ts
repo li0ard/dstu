@@ -111,15 +111,7 @@ export type ECDSA = {
      * @param isCompressed - Whether to return compact (default), or full key
      * @returns Secret/public key pair.
      */
-    keygen: (isCompressed?: boolean) => KeyPair
-
-    /** Byte lengths for keys and signatures exposed by this curve. */
-    lengths: Readonly<{
-        fieldByteLength: number;
-        pointByteLength: number;
-        scalarByteLength: number;
-        signatureByteLength: number;
-    }>
+    keygen: (isCompressed?: boolean) => KeyPair;
 }
 
 /** Keypair */

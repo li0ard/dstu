@@ -6,6 +6,7 @@ import { dstu4145_le, expandPoint } from ".";
 import { DKE_1 } from "../dstu9311/const";
 import { kupyna256, kupyna384, kupyna512 } from "../kupyna";
 import { _Gost3431195, gost3431195 } from "../gost34311";
+import { bytesToNumberBE } from "@noble/curves/utils.js";
 
 // ASN.1 schemes from https://zakon.rada.gov.ua/laws/show/z1398-12#Text
 /** Coefficients for pentanomial polynomial */
@@ -128,7 +129,7 @@ const createSignerFromParameters = (params: ECBinary) => {
 
     const a = params.a,
         b = bytesToHex(new Uint8Array(params.b).reverse()),
-        order = bytesToHex(new Uint8Array(params.n));
+        order = bytesToNumberBE(new Uint8Array(params.n));
 
     const G = expandPoint(
         new Uint8Array(params.bp).reverse(),

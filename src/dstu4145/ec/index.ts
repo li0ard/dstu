@@ -1,26 +1,17 @@
-import { bytesToNumberBE, concatBytes } from "@noble/curves/utils.js";
+import { concatBytes } from "@noble/hashes/utils.js";
 import type { DSTUParameters } from "../const.js";
 import { createField } from "../gf2m/index.js";
 import { _decompressPoint, hexToBytesUnpadded } from "./expand.js";
+import { Field } from "@noble/curves/abstract/modular.js";
 
 export const binaryWeierstrass = (parameters: DSTUParameters) => {
-    const field = createField(parameters.m, parameters.ks),
-        { add, mul, sqr, div, invert, isZero, eq, addTo, mulTo, sqrTo, divTo } = field;
-
-    const order = bytesToNumberBE(hexToBytesUnpadded(parameters.order)),
-        b = field.fromBytes(hexToBytesUnpadded(parameters.b)),
-        c = field.sqrt(b),
+    const Fp = createField(parameters.m, parameters.ks),
+        { add, mul, sqr, div, invert, isZero, eq, addTo, mulTo, sqrTo, divTo } = Fp,
+        Fn = Field(parameters.order),
+        b = Fp.fromBytes(hexToBytesUnpadded(parameters.b)),
+        c = Fp.sqrt(b),
         aOne = parameters.a === 1;
-    const orderBits = order.toString(2).length,
-        scalarByteLength = Math.ceil(orderBits / 8),
-        pointByteLength = field.LENGTH * 2;
-
-    const lengths = Object.freeze({
-        fieldByteLength: field.LENGTH,
-        pointByteLength,
-        scalarByteLength,
-        signatureByteLength: scalarByteLength * 2
-    });
+    const pointByteLength = Fp.LENGTH * 2;
 
     const isValidXY = (x: Uint32Array, y: Uint32Array): boolean => {
         const x2 = sqr(x), lhs = add(sqr(y), mul(x, y));
@@ -29,7 +20,7 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
         return eq(lhs, rhs);
     }
 
-    const t1 = field.zero(), t2 = field.zero(), t3 = field.zero(), t4 = field.zero(), t5 = field.zero();
+    const t1 = Fp.zero(), t2 = Fp.zero(), t3 = Fp.zero(), t4 = Fp.zero(), t5 = Fp.zero();
 
     const Madd = (X1: Uint32Array, Z1: Uint32Array, X2: Uint32Array, Z2: Uint32Array, x: Uint32Array) => {
         mulTo(t1, X1, Z2);
@@ -104,7 +95,7 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
 
     class Point {
         static BASE: Point;
-        static ZERO = new Point(field.zero(), field.zero());
+        static ZERO = new Point(Fp.zero(), Fp.zero());
 
         constructor(readonly x: Uint32Array, readonly y: Uint32Array) {}
 
@@ -114,49 +105,49 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
             return new Point(x, y);
         }
 
-        isZero(): boolean { return isZero(this.x) && isZero(this.y); }
+        is0(): boolean { return isZero(this.x) && isZero(this.y); }
 
         negate(): Point { return new Point(this.x, add(this.x, this.y)); }
 
-        add(p: Point): Point {
-            if(this.isZero()) return p;
-            if(p.isZero()) return this;
+        add(other: Point): Point {
+            if(this.is0()) return other;
+            if(other.is0()) return this;
 
-            const x2 = field.zero(), y2 = field.zero();
-            if(!eq(this.x, p.x)) {
-                addTo(t1, this.y, p.y);
-                addTo(t2, this.x, p.x);
+            const x2 = Fp.zero(), y2 = Fp.zero();
+            if(!eq(this.x, other.x)) {
+                addTo(t1, this.y, other.y);
+                addTo(t2, this.x, other.x);
                 divTo(t3, t1, t2);
                 sqrTo(x2, t3);
                 addTo(x2, x2, t3);
                 addTo(x2, x2, t2);
             } else {
-                if(!eq(this.y, p.y) || isZero(p.x)) return Point.ZERO;
-                divTo(t1, p.y, p.x);
-                addTo(t3, p.x, t1);
+                if(!eq(this.y, other.y) || isZero(other.x)) return Point.ZERO;
+                divTo(t1, other.y, other.x);
+                addTo(t3, other.x, t1);
                 sqrTo(x2, t3);
                 addTo(x2, x2, t3);
             }
             if(aOne) x2[0] ^= 1;
 
-            addTo(t1, p.x, x2);
+            addTo(t1, other.x, x2);
             mulTo(y2, t3, t1);
             addTo(y2, y2, x2);
-            addTo(y2, y2, p.y);
+            addTo(y2, y2, other.y);
             return new Point(x2, y2);
         }
 
         double(): Point { return this.add(this); }
 
-        mul(f: bigint): Point {
-            if(f < 0n) throw new Error("Scalar must be non-negative");
-            if(f === 0n || isZero(this.x)) return Point.ZERO;
+        multiply(scalar: bigint): Point {
+            if(scalar < 0n) throw new Error("Scalar must be non-negative");
+            if(scalar === 0n || isZero(this.x)) return Point.ZERO;
 
-            const X1 = this.x.slice(), Z1 = field.one();
+            const X1 = this.x.slice(), Z1 = Fp.one();
             const xSqr = sqr(this.x);
             const X2 = add(sqr(xSqr), b), Z2 = xSqr.slice();
 
-            const bits = f.toString(2);
+            const bits = scalar.toString(2);
             for(let i = 1; i < bits.length; i++) {
                 if(bits.charCodeAt(i) === 49) {
                     Madd(X1, Z1, X2, Z2, this.x);
@@ -182,18 +173,18 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
             );
         }
 
-        mulAdd(k: bigint, Q: Point, l: bigint): Point {
-            const kb = k.toString(2), lb = l.toString(2);
-            const len = Math.max(kb.length, lb.length);
-            const ks = kb.padStart(len, "0"), ls = lb.padStart(len, "0");
-            const Z = this.add(Q);
+        mulAdd(a: bigint, other: Point, b: bigint): Point {
+            const ab = a.toString(2), bb = b.toString(2);
+            const len = Math.max(ab.length, bb.length);
+            const as = ab.padStart(len, "0"), bs = bb.padStart(len, "0");
+            const Z = this.add(other);
 
-            const X = field.zero(), Y = field.zero(), Zr = field.zero();
+            const X = Fp.zero(), Y = Fp.zero(), Zr = Fp.zero();
             for(let i = 0; i < len; i++) {
                 if(!isZero(Zr)) ldDouble(X, Y, Zr);
-                const kBit = ks.charCodeAt(i) === 49, lBit = ls.charCodeAt(i) === 49;
-                const P = kBit ? (lBit ? Z : this) : lBit ? Q : undefined;
-                if(P && !P.isZero()) ldAddMixed(X, Y, Zr, P.x, P.y);
+                const aBit = as.charCodeAt(i) === 49, bBit = bs.charCodeAt(i) === 49;
+                const P = aBit ? (bBit ? Z : this) : bBit ? other : undefined;
+                if(P && !P.is0()) ldAddMixed(X, Y, Zr, P.x, P.y);
             }
 
             if(isZero(Zr)) return Point.ZERO;
@@ -201,43 +192,44 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
             return new Point(mul(X, zi), mul(Y, sqr(zi)));
         }
 
-        compress(): Uint32Array {
+        compress(): Uint32Array<ArrayBuffer> {
             const r = this.x.slice();
-            r[0] = (r[0] & ~1) | field.trace(div(this.y, this.x));
+            r[0] = (r[0] & ~1) | Fp.trace(div(this.y, this.x));
             return r;
         }
 
         toBytes(isCompressed = false): Uint8Array<ArrayBuffer> {
-            if(isCompressed) return field.toBytes(this.compress());
-            return concatBytes(field.toBytes(this.x), field.toBytes(this.y));
+            if(isCompressed) return Fp.toBytes(this.compress());
+            return concatBytes(Fp.toBytes(this.x), Fp.toBytes(this.y));
         }
 
         static fromBytes(bytes: Uint8Array): Point {
             let p: Point;
             if(bytes.length === pointByteLength) p = Point.fromAffine(
-                field.fromBytes(bytes.subarray(0, field.LENGTH)),
-                field.fromBytes(bytes.subarray(field.LENGTH))
+                Fp.fromBytes(bytes.subarray(0, Fp.LENGTH)),
+                Fp.fromBytes(bytes.subarray(Fp.LENGTH))
             );
-            else if(bytes.length === field.LENGTH) {
-                const { x, y } = _decompressPoint(field, parameters.a, b, bytes);
+            else if(bytes.length === Fp.LENGTH) {
+                const { x, y } = _decompressPoint(Fp, parameters.a, b, bytes);
                 p = Point.fromAffine(x, y);
             } else
-                throw new Error(`Invalid bytes length. Must be ${pointByteLength} for uncompressed and ${field.LENGTH} for compressed`);
+                throw new Error(`Invalid bytes length. Must be ${pointByteLength} for uncompressed and ${Fp.LENGTH} for compressed`);
 
-            if(p.isZero()) throw new Error("Invalid point: point at infinity");
+            if(p.is0()) throw new Error("Invalid point: point at infinity");
             return p;
         }
     }
 
     Point.BASE = Point.fromAffine(
-        field.fromBytes(hexToBytesUnpadded(parameters.Gx)),
-        field.fromBytes(hexToBytesUnpadded(parameters.Gy))
+        Fp.fromBytes(hexToBytesUnpadded(parameters.Gx)),
+        Fp.fromBytes(hexToBytesUnpadded(parameters.Gy))
     );
+    Object.freeze(Point.prototype);
+    Object.freeze(Point);
 
     return Object.freeze({
-        Field: field, Point,
-        ORDER: order,
-        MASK: orderBits - 1,
-        parameters, lengths
+        Fp, Fn, Point,
+        MASK: (1n << BigInt(Fn.BITS - 1)) - 1n,
+        parameters
     });
 }
