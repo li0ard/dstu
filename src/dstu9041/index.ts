@@ -40,7 +40,7 @@ const dstu9041 = (length: 256 | 384 | 512) => {
         { Point } = curve, { Fp, Fn } = Point;
 
     const padMessage = (message: Uint8Array): Uint8Array<ArrayBuffer> => {
-        if(message.length == 0)
+        if(message.length === 0)
             throw new Error("Invalid message length");
         if(message.length > PADDED_MESSAGE_BYTES)
             throw new Error("Message too long");
@@ -66,14 +66,14 @@ const dstu9041 = (length: 256 | 384 | 512) => {
     }
 
     const parseStruct = (struct: Uint8Array): Uint8Array<ArrayBuffer> => {
-        if(struct[0] != ID_KUPYNA256) throw new Error("Invalid hash ID");
+        if(struct[0] !== ID_KUPYNA256) throw new Error("Invalid hash ID");
 
         const embeddedHash = struct.subarray(1, HASH_LENGTH_BYTES + 1),
             messageLength = struct.subarray(1 + HASH_LENGTH_BYTES, 3 + HASH_LENGTH_BYTES),
             paddedMessage = struct.subarray(3 + HASH_LENGTH_BYTES);
 
         const messageBits = Number(bytesToNumberBE(messageLength));
-        if(messageBits == 0)
+        if(messageBits === 0)
             throw new Error("Invalid message length");
         if(messageBits > MAX_LENGTH)
             throw new Error("Message too long");
@@ -87,8 +87,8 @@ const dstu9041 = (length: 256 | 384 | 512) => {
             paddingLen = PADDED_MESSAGE_BYTES - messageBytes;
         let invalidPadding = 0;
         for(let i = 0; i < paddedMessage.length; i++)
-            invalidPadding |= (i < paddingLen ? 1 : 0) & (paddedMessage[i] != 0 ? 1 : 0);
-        if(invalidPadding != 0)
+            invalidPadding |= (i < paddingLen ? 1 : 0) & (paddedMessage[i] !== 0 ? 1 : 0);
+        if(invalidPadding !== 0)
             throw new Error("Invalid padding");
 
         return paddedMessage.slice(paddingLen);

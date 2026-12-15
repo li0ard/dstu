@@ -86,7 +86,7 @@ export const kw = (cipher: Cipher): WrapMode => {
 
             let mismatch = 0;
             for (let k = qLen - cipher.blockSize; k < qLen; k++) mismatch |= q[k];
-            if (mismatch != 0)
+            if (mismatch !== 0)
                 throw new Error("KW checksum mismatch");
 
             const recovered = concatBytes(B,q);

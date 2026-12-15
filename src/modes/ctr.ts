@@ -13,7 +13,7 @@ export const ctr = (cipher: Cipher, iv: Uint8Array): StreamMode => {
         abytes(ctr);
         if(isKalyna(cipher)) {
             let j = 0;
-            while (j < ctr.length) if (++ctr[j++] != 0) break;
+            while (j < ctr.length) if (++ctr[j++] !== 0) break;
         } else {
             const view = createView(ctr);
             view.setUint32(0, (view.getUint32(0, true) + C2) >>> 0, true);

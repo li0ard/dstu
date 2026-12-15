@@ -17,7 +17,7 @@ export const half_ctr = (cipher: Cipher, iv: Uint8Array) => {
         
             for (let i = 0; i < msg.length; i += cipher.blockSize) {
                 for (let j = 0; j < half_len_word; j++) {
-                    if (++buf[j] != 0) break;
+                    if (++buf[j] !== 0) break;
                 }
                 const ct = xorBytes(cipher.encrypt(buf), msg.subarray(i, i + cipher.blockSize));
                 output.set(ct, i);

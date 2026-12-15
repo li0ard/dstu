@@ -4,9 +4,9 @@ import { concatBytes, bitGet, bitLen, bytesToNumberBE, randomBytes, abytes } fro
 import type { KeyPair } from "../types.js";
 
 export const dstu9041Curve = (parameters: EdwardsOpts) => {
-    if(parameters.a != 2n)
+    if(parameters.a !== 2n)
         throw new Error("Unsuppored `a` parameter, must be 2");
-    if(mod(parameters.p, 8n) != 5n)
+    if(mod(parameters.p, 8n) !== 5n)
         throw new Error("Unsupported `p` prime");
     const Fp = Field(parameters.p), Fn = Field(parameters.n);
     const { a, d, Gx, Gy } = parameters;
@@ -74,7 +74,7 @@ export const dstu9041Curve = (parameters: EdwardsOpts) => {
             let S = new Point(this.X, this.Y, this.Z);
             for (let i = bitLen(scalar) - 2; i >= 0; i--) {
                 S = S.add(S);
-                if(bitGet(scalar, i) == Fp.ONE) S = S.add(this);
+                if(bitGet(scalar, i) === Fp.ONE) S = S.add(this);
             }
 
             return S;
@@ -119,7 +119,7 @@ export const dstu9041Curve = (parameters: EdwardsOpts) => {
             const num = Fp.sub(Fp.ONE, x2),
                 denom = Fp.sub(a, Fp.mul(d, x2)),
                 v = Fp.div(num, denom);
-            if(Fp.pow(v, p_minus_1_over_2) != Fp.ONE)
+            if(Fp.pow(v, p_minus_1_over_2) !== Fp.ONE)
                 throw new Error("Invalid x-coordinate, non-complience with euler criterion");
 
             const candidate = Point.fromAffine(x, Fp.sqrt(v));
