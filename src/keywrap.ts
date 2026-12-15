@@ -18,7 +18,6 @@ export const keyWrap = (kek: Uint8Array, useDstu9311 = false): {
     wrap: (key: Uint8Array, iv?: Uint8Array) => Uint8Array<ArrayBuffer>,
     unwrap: (wrappedKey: Uint8Array) => Uint8Array<ArrayBuffer>
 } => {
-    if(kek.length != 32) throw new Error("Invalid key length");
     abytes(kek, 32, "kek");
     abool(useDstu9311, "useDstu9311");
     const cipher = new (useDstu9311 ? Dstu9311 : Kalyna256)(kek);

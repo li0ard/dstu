@@ -3,6 +3,7 @@ import type { DSTUParameters } from "../const.js";
 import { createField } from "../gf2m/index.js";
 import { _decompressPoint, hexToBytesUnpadded } from "./expand.js";
 import { Field } from "@noble/curves/abstract/modular.js";
+import type { DSTU4145Point } from "../../types.js";
 
 export const binaryWeierstrass = (parameters: DSTUParameters) => {
     const Fp = createField(parameters.m, parameters.ks),
@@ -93,7 +94,7 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
         addTo(Y, t5, t2);
     }
 
-    class Point {
+    class Point implements DSTU4145Point {
         static BASE: Point;
         static ZERO = new Point(Fp.zero(), Fp.zero());
 
@@ -229,7 +230,6 @@ export const binaryWeierstrass = (parameters: DSTUParameters) => {
 
     return Object.freeze({
         Fp, Fn, Point,
-        MASK: (1n << BigInt(Fn.BITS - 1)) - 1n,
-        parameters
+        MASK: (1n << BigInt(Fn.BITS - 1)) - 1n, parameters
     });
 }

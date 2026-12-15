@@ -94,7 +94,6 @@ const mul_2x2 = (a1: number, a0: number, b1: number, b0: number, out: Uint32Arra
 
 const X22 = /* @__PURE__ */ new Uint32Array(6);
 export const mulWords = (a: Uint32Array, b: Uint32Array, out: Uint32Array) => {
-    const x22 = X22;
     out.fill(0, 0, a.length + b.length);
 
     for(let j = 0; j < b.length; j += 2) {
@@ -107,11 +106,11 @@ export const mulWords = (a: Uint32Array, b: Uint32Array, out: Uint32Array) => {
                 x1 = i + 1 === a.length ? 0 : a[i + 1];
             if(x0 === 0 && x1 === 0) continue;
 
-            mul_2x2(x1, x0, y1, y0, x22);
-            out[j + i] ^= x22[0];
-            out[j + i + 1] ^= x22[1];
-            out[j + i + 2] ^= x22[2];
-            out[j + i + 3] ^= x22[3];
+            mul_2x2(x1, x0, y1, y0, X22);
+            out[j + i] ^= X22[0];
+            out[j + i + 1] ^= X22[1];
+            out[j + i + 2] ^= X22[2];
+            out[j + i + 3] ^= X22[3];
         }
     }
 }

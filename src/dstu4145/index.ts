@@ -58,10 +58,7 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
                 continue;
             }
 
-            return concatBytes(
-                Fn.toBytes(s),
-                Fn.toBytes(r)
-            );
+            return concatBytes(Fn.toBytes(s), Fn.toBytes(r));
         }
     }
 
@@ -105,11 +102,8 @@ export const dstu4145 = (parameters: DSTUParameters): ECDSA => {
     }
 
     return Object.freeze({
-        getPublicKey,
-        getSharedSecret,
-        sign,
-        verify,
-        keygen
+        Point, getPublicKey, getSharedSecret,
+        sign, verify, keygen
     });
 }
 
@@ -151,6 +145,7 @@ export const dstu4145_le = (parameters: DSTUParameters): ECDSA => {
     }
 
     return Object.freeze({
+        Point: signer.Point,
         getPublicKey,
         getSharedSecret,
         sign,
