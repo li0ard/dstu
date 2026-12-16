@@ -37,6 +37,8 @@ const dstu9041 = (length: 256 | 384 | 512) => {
         STRUCT_BYTES = 1 + HASH_LENGTH_BYTES + 2 + PADDED_MESSAGE_BYTES,
         keyLength = (length >> 8) << 5, // (length // 256) * 32
         ALIGNED = STRUCT_BYTES % keyLength === 0,
+        HALF_BLOCK = keyLength >> 1,
+        HALF_ALIGNED = STRUCT_BYTES % keyLength === HALF_BLOCK,
         { Point } = curve, { Fp, Fn } = Point;
 
     const padMessage = (message: Uint8Array): Uint8Array<ArrayBuffer> => {
@@ -110,6 +112,11 @@ const dstu9041 = (length: 256 | 384 | 512) => {
             if (ALIGNED) {
                 plaintext_kw = new Uint8Array(2 * STRUCT_BYTES);
                 plaintext_kw.set(struct);
+            } else if (HALF_ALIGNED) {
+                plaintext_kw = new Uint8Array(STRUCT_BYTES + HALF_BLOCK + keyLength);
+                plaintext_kw.set(struct);
+                plaintext_kw.set(numberToBytesBE(STRUCT_BYTES * 8, 2).reverse(), STRUCT_BYTES);
+                plaintext_kw[STRUCT_BYTES + HALF_BLOCK] = 0x80;
             }
             const ciphertext = kw(new Cipher(key)).wrap(plaintext_kw);
 
