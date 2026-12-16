@@ -24,9 +24,7 @@ export const kw = (cipher: Cipher): WrapMode => {
                     bitLength >>>= 8;
                 }
 
-                plaintext = withLength.length % cipher.blockSize === 0
-                    ? concatBytes(withLength, Uint8Array.of(0x80), new Uint8Array(cipher.blockSize - 1))
-                    : pad(withLength, cipher.blockSize);
+                plaintext = pad(withLength, cipher.blockSize);
             }
 
             const r = plaintext.length / cipher.blockSize,
@@ -49,9 +47,6 @@ export const kw = (cipher: Cipher): WrapMode => {
 
                 B.set(encrypted.subarray(half));
                 B[0] ^= i & 0xff;
-                B[1] ^= (i >>> 8) & 0xff;
-                B[2] ^= (i >>> 16) & 0xff;
-                B[3] ^= (i >>> 24) & 0xff;
             }
 
             return concatBytes(B,q);
@@ -60,6 +55,8 @@ export const kw = (cipher: Cipher): WrapMode => {
             abytes(wrappedKey, undefined, "wrappedKey");
             if (wrappedKey.length < 2 * cipher.blockSize)
                 throw new Error("Invalid input length: must be at least 2 blocks");
+            if (wrappedKey.length % cipher.blockSize !== 0)
+                throw new Error("Invalid input length: must be multiple of block size");
 
             const r = wrappedKey.length / cipher.blockSize - 1,
                 n = 2 * (r + 1),
@@ -73,9 +70,6 @@ export const kw = (cipher: Cipher): WrapMode => {
                 block.set(q.subarray(qLen - half));
                 block.set(B, half);
                 block[half] ^= i & 0xff;
-                block[half + 1] ^= (i >>> 8) & 0xff;
-                block[half + 2] ^= (i >>> 16) & 0xff;
-                block[half + 3] ^= (i >>> 24) & 0xff;
                 const decrypted = cipher.decrypt(block);
 
                 q.copyWithin(half, 0, qLen - half);

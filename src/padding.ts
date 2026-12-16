@@ -18,7 +18,7 @@ export const unpad = (paddedData: Uint8Array, blockSize: number): Uint8Array<Arr
     while (i >= 0 && paddedData[i] === 0) i--;
 
     if (i < 0) throw new Error("Padding error: all bytes are zero");
-    if (i === paddedData.length - 1) throw new Error("Padding error: no padding bytes found");
+    if (i === 0 || i === paddedData.length - 1) return paddedData.slice();
 
     return paddedData.slice(0, i + 1);
 }
